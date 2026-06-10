@@ -1,6 +1,7 @@
 import base64
 import json
 import time
+from typing import Tuple
 from urllib.parse import urlsplit
 
 import requests
@@ -25,8 +26,9 @@ def _rate_limit_sleep():
     _last_request_time = time.time()
 
 
-def get_stac_access_token():
-    """Hämtar OAuth2 access token för STAC-höjdmodell från Lantmäteriet."""
+def get_stac_access_token() -> Tuple[str, int]:
+    """Hämtar OAuth2 access token för STAC-höjdmodell från Lantmäteriet.
+    Returnerar token och timestamp för när token går ut."""
     if not (LM_consumer_key and LM_consumer_secret):
         raise RuntimeError("LM_consumer_key or LM_consumer_secret is not configured")
 
@@ -44,11 +46,77 @@ def get_stac_access_token():
     resp = requests.post(STAC_TOKEN_URL, headers=headers, data=data, timeout=30)
     resp.raise_for_status()
 
-    token = resp.json().get("access_token")
+    j = resp.json()
+    token = j.get("access_token")
+    expires_in = j.get("expires_in")
     if not token:
         raise RuntimeError("Ingen access_token i STAC oauth-respons")
 
-    return token
+    if expires_in is None:
+        # default to 10 minutes
+        expires_in = 600
+
+    expires_at = int(time.time() + int(expires_in))
+    return token, expires_at
+
+
+
+def build_asset_manifest(items, asset_keys=None, max_assets=20):
+    """Bygger en manifest-lista av assets per STAC-item utan att ladda ner filerna.
+
+    Returnerar en dict:{"items": [...], "total_assets": n, "truncated": bool}
+    Varje item innehåller: item_id, geometry, properties, assets: [{key, href, type, title, file_name}]
+    """
+    manifest_items = []
+    total_assets = 0
+    truncated = False
+
+    if asset_keys is None:
+        asset_keys = ["data", "thumbnail", "overview"]
+
+    for i, item in enumerate(items):
+        item_id = item.get("id", f"item_{i}")
+        geometry = item.get("geometry")
+        properties = item.get("properties", {})
+        assets = item.get("assets", {})
+
+        item_assets = []
+        for asset_key, asset_info in assets.items():
+            if asset_keys and asset_key not in asset_keys:
+                continue
+
+            href = asset_info.get("href")
+            if not href:
+                continue
+
+            candidate_name = urlsplit(href).path.split("/")[-1]
+            if not candidate_name:
+                candidate_name = f"{item_id}_{asset_key}"
+
+            item_assets.append({
+                "key": asset_key,
+                "href": href,
+                "type": asset_info.get("type"),
+                "title": asset_info.get("title"),
+                "file_name": candidate_name,
+            })
+
+            total_assets += 1
+            if total_assets >= max_assets:
+                truncated = True
+                break
+
+        manifest_items.append({
+            "item_id": item_id,
+            "geometry": geometry,
+            "properties": properties,
+            "assets": item_assets,
+        })
+
+        if truncated:
+            break
+
+    return {"items": manifest_items, "total_assets": total_assets, "truncated": truncated}
 
 
 def fetch_stac_items(bbox, collections=None, max_items=10):
@@ -59,7 +127,7 @@ def fetch_stac_items(bbox, collections=None, max_items=10):
         collections: lista med collection-namn att filtrera på
         max_items: max antal items att returnera (begränsar antal requests/assets)
     """
-    token = get_stac_access_token()
+    token, _ = get_stac_access_token()
     headers = {
         "Authorization": f"Bearer {token}",
         "Content-Type": "application/json",
@@ -85,12 +153,13 @@ def fetch_stac_items(bbox, collections=None, max_items=10):
 
     resp.raise_for_status()
 
-    data = resp.json()
-    if not data or "features" not in data:
+    try:
+        data = resp.json()
+    except json.JSONDecodeError:
+        print("STAC API response is not valid JSON")
         return []
 
-    items = data.get("features", [])
-    return items[:max_items]
+    return data
 
 
 def save_stac_assets_to_zip(items, bbox, asset_keys=None):
@@ -108,7 +177,7 @@ def save_stac_assets_to_zip(items, bbox, asset_keys=None):
     if asset_keys is None:
         asset_keys = ["data", "thumbnail", "overview"]
 
-    token = get_stac_access_token()
+    token, _ = get_stac_access_token()
     headers = {
         "Authorization": f"Bearer {token}",
     }

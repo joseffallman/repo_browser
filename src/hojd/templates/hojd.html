@@ -147,15 +147,8 @@
                     loadTaskTrackers();
 
                     if (data.geojson) {
-                        console.log('GeoJSON received (can visualisera i QGIS genom path).', data.geojson);
+                        console.log('GeoJSON received (kan visualiseras i QGIS).', data.geojson);
                     }
-
-                    const link = document.createElement('a');
-                    link.href = data.file_url;
-                    link.download = 'markhojdmodell.zip';
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
                 } else if (data.state === 'FAILURE') {
                     statusbox.innerText = 'Fel: ' + data.status;
                 } else {

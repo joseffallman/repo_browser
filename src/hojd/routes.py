@@ -229,11 +229,8 @@ def api_download_hojd():
 
     return jsonify({
         "task_id": task.id,
-        "rate_limit": {
-            "remaining": remaining,
-            "limit": limit_amount,
-            "reset": int(reset_datetime.timestamp()),
-        },
+        "task_status_url": url_for("hojd.task_status", task_id=task.id),
+        "rate_limit": {"remaining": remaining, "limit": limit_amount, "reset": int(reset_datetime.timestamp())},
     }), 202
 
 
@@ -258,24 +255,27 @@ def task_status(task_id):
     if task.state == "PENDING":
         response = {"state": task.state, "status": "Task is pending..."}
     elif task.state == "SUCCESS":
-        tracker = TaskTracker.query.filter_by(task_id=task_id).first()
-        if tracker and not tracker.file_path:
-            fd, temp_file_path = tempfile.mkstemp(prefix="hojd_", suffix=".zip", dir="/tmp")
-            with os.fdopen(fd, "wb") as temp_file:
-                temp_file.write(task.info["zip"])
-
-            tracker.file_path = temp_file_path
-            tracker.expires_at = datetime.now() + timedelta(hours=24)
-            tracker.geojson = json.dumps(task.info["geojson"])
-            db.session.commit()
-
-        file_url = url_for("hojd.download_file", task_id=task_id)
         response = {
             "state": task.state,
             "status": "Task completed!",
-            "file_url": file_url,
-            "geojson": task.info["geojson"],
         }
+
+        if task.info:
+            if "geojson" in task.info:
+                response["geojson"] = task.info["geojson"]
+            if "access_token" in task.info:
+                response["access_token"] = task.info["access_token"]
+            if "expires_at" in task.info:
+                response["expires_at"] = task.info["expires_at"]
+
+        tracker = TaskTracker.query.filter_by(task_id=task_id).first()
+        if tracker and task.info and "geojson" in task.info and tracker.geojson is None:
+            expires_at = datetime.fromtimestamp(
+                task.info.get("expires_at", datetime.now().timestamp() + 3600)
+                )
+            tracker.geojson = json.dumps(task.info["geojson"])
+            tracker.expires_at = expires_at
+            db.session.commit()
     elif task.state == "FAILURE":
         response = {"state": task.state, "status": str(task.info)}
     else:
