@@ -559,6 +559,7 @@
             <div id="pointlistBtn">
                 <button id="updateAllBtn" class="btn btn-primary">Uppdatera alla</button>
                 <button id="updateSelectedBtn" class="btn btn-primary" disabled>Uppdatera markerade</button>
+                <button id="deleteSelectedBtn" class="btn btn-danger" disabled>Ta bort markerade</button>
                 <button id="clearSelectionBtn" class="btn btn-primary" disabled>Rensa markering</button>
                 <button id="selectAllBtn" class="btn btn-primary">Markera alla</button>
                 <button id="filterBtn" class="btn btn-primary">Filter</button>
@@ -732,7 +733,7 @@
 
     // Gå till fastighet-sidan
     function goToFastighet() {
-        window.location.href = '{{ url_for('fastighet.index') }}?repo_name={{ repo_name }}&owner={{ owner }}&path=' + encodeURIComponent(getPath());
+        window.location.href = "{{ url_for('fastighet.index') }}?repo_name={{ repo_name }}&owner={{ owner }}&path=" + encodeURIComponent(getPath());
     }
 </script>
 <script>
@@ -1208,6 +1209,27 @@
         }
     });
 
+    // Ta bort markerade rader
+    document.getElementById('deleteSelectedBtn').addEventListener('click', () => {
+        const selectedCount = selectedItems.size;
+        if (selectedCount === 0) {
+            return;
+        }
+
+        const confirmationText = selectedCount === 1
+            ? 'Vill du verkligen ta bort 1 rad?'
+            : `Vill du verkligen ta bort ${selectedCount} rader?`;
+
+        if (!confirm(confirmationText)) {
+            return;
+        }
+
+        currentPointData.points = currentPointData.points.filter(point => !selectedItems.has(point.id));
+        renderPointsList();
+        clearSelection();
+        removeMarker();
+        displayMap(currentPointData);
+    });
 
     // Rensa alla markerade rader
     document.getElementById('clearSelectionBtn').addEventListener('click', () => {
@@ -1337,9 +1359,12 @@
         const saveButton = document.getElementById("saveAsButton");
         const clearSelectionBtn = document.getElementById("clearSelectionBtn");
         const updateSelectionBtn = document.getElementById("updateSelectedBtn");
-        saveButton.disabled = selectedItems.size === 0; // Avaktivera om Set är tom
-        clearSelectionBtn.disabled = selectedItems.size === 0; // Avaktivera om Set är tom
-        updateSelectionBtn.disabled = selectedItems.size === 0; // Avaktivera om Set är tom
+        const deleteSelectionBtn = document.getElementById("deleteSelectedBtn");
+        const selected = selectedItems.size === 0;
+        saveButton.disabled = selected; // Avaktivera om Set är tom
+        clearSelectionBtn.disabled = selected; // Avaktivera om Set är tom
+        updateSelectionBtn.disabled = selected; // Avaktivera om Set är tom
+        deleteSelectionBtn.disabled = selected; // Avaktivera om Set är tom
     }
 
     // Växla mellan låst och olåst läge
