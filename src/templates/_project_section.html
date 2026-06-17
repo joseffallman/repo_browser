@@ -1,0 +1,31 @@
+{% if projects %}
+<!-- Project Section Component -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h5 class="mb-0">Projekt: <span id="projectTitle">{{ projects[0].name }}</span></h5>
+    </div>
+    <div class="card-body">
+        <form action="{{ url_for('export_projekt', owner=owner, repo_name=repo_name, path=path) }}" method="post"
+            id="editProject">
+            <label for="project" class="form-label">Välj projekt:</label>
+            <select name="project" id="project" class="form-select form-select-lg mb-3">
+                {% for project in projects %}
+                <option value='{{project | tojson }}'>{{project.name}}</option>
+                {% endfor %}
+            </select>
+            <button type="button" id="openEditProject" class="btn btn-secondary">Redigera projekt</button>
+            <input type="hidden" name="defaultCRS" id="defaultCRS" value="{{settingsCRS}}">
+            <input type="hidden" name="settingsFilePath" value="{{settingsFilePath}}">
+        </form>
+    </div>
+</div>
+
+<script>
+// Uppdatera projekttitel när dropdown ändras
+document.getElementById('project').addEventListener('change', function() {
+    const selectedOption = this.options[this.selectedIndex];
+    const projectData = JSON.parse(selectedOption.value);
+    document.getElementById('projectTitle').textContent = projectData.name;
+});
+</script>
+{% endif %}

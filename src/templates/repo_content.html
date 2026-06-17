@@ -392,6 +392,67 @@
     #map-info-filter {
         padding: 0 20px;
     }
+
+    /* New Layout Styles - Commit 3 */
+    .project-container {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+
+    .breadcrumb {
+        display: flex;
+        list-style: none;
+        padding: 0;
+        margin: 0 0 20px 0;
+        font-size: 0.95rem;
+        background-color: transparent;
+    }
+
+    .breadcrumb-item {
+        display: flex;
+        align-items: center;
+        margin-right: 10px;
+    }
+
+    .breadcrumb-item a {
+        text-decoration: none;
+        color: #0366d6;
+    }
+
+    .breadcrumb-item a:hover {
+        text-decoration: underline;
+    }
+
+    .breadcrumb-item:not(:first-child)::before {
+        content: "/";
+        margin-right: 10px;
+        color: #999;
+    }
+
+    .project-content {
+        display: flex;
+        flex-direction: column;
+        gap: 30px;
+    }
+
+    .project-footer {
+        margin-top: 40px;
+        padding-top: 20px;
+        border-top: 1px solid #e1e4e8;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .back-link {
+        color: #0366d6;
+        text-decoration: none;
+    }
+
+    .back-link:hover {
+        text-decoration: underline;
+    }
 </style>
 {% endblock %}
 
@@ -665,17 +726,18 @@
 
 
 <!-- Navigering -->
-<div class="tree">
-    {% include 'tree_content.html' %}
-</div>
+<div class="project-container">
+    <div class="project-content">
+        {% include 'tree_content.html' %}
+    </div>
 
-<a href="{{ url_for('repos') }}">Tillbaka till listan över användare</a>
-
-
-<div class="text-center">
-    <a href="{{ url_for('logout') }}" class="btn btn-primary btn-lg">
-        <i class="bi bi-door-open-fill"></i> Logga ut.
-    </a>
+    <!-- Footer -->
+    <div class="project-footer">
+        <a href="{{ url_for('repos') }}" class="back-link">← Tillbaka till listan över användare</a>
+        <a href="{{ url_for('logout') }}" class="btn btn-primary btn-sm">
+            <i class="bi bi-door-open-fill"></i> Logga ut
+        </a>
+    </div>
 </div>
 {% endblock %}
 
@@ -1744,7 +1806,7 @@
 
     };
 
-    document.querySelector('.tree').addEventListener('click', function (event) {
+    document.querySelector('.project-content').addEventListener('click', function (event) {
         if (event.target.classList.contains('edit-file-link')) {
             event.preventDefault();
             const filePath = event.target.dataset.filepath;
@@ -1788,7 +1850,7 @@
 <script>
     // Ladda mappar dynamiskt med event delegation och laddar-symbol
     document.addEventListener('DOMContentLoaded', function () {
-        const treeContainer = document.querySelector('.tree');
+        const treeContainer = document.querySelector('.project-content');
 
         treeContainer.addEventListener('click', function (event) {
             if (event.target.tagName === 'A' && event.target.closest('.folder')) {
@@ -1800,7 +1862,7 @@
     });
 
     function load_tree_content(url, updateHistory = true) {
-        const treeContainer = document.querySelector('.tree');
+        const treeContainer = document.querySelector('.project-content');
 
         // Visa laddar-symbolen
         loadingSpinner(true);

@@ -1,0 +1,24 @@
+{% if projects %}
+<!-- Export Section Component -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h5 class="mb-0">Exportera data</h5>
+    </div>
+    <div class="card-body">
+        <form action="{{ url_for('export_projekt', owner=owner, repo_name=repo_name, path=path) }}" method="post"
+            id="exportForm">
+            <label for="exportCRS" class="form-label">Koordinatsystem:</label>
+            <div class="d-flex flex-column flex-sm-row gap-2 align-items-center">
+                <select name="exportCRS" id="exportCRS" class="form-select flex-grow-1">
+                    {% for crs in crs_list %}
+                    <option value="{{ crs.code }}" {% if settingsCRS.lower()==crs.code.lower() %}selected{% endif %}>
+                        {{ crs.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <button type="submit" id="exportProject" class="btn btn-primary">Exportera</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}

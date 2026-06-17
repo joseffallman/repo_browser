@@ -1,0 +1,23 @@
+<!-- File Section Component -->
+<!-- Fil- och mappstruktur -->
+{% set delimiter = '' %}
+{% if path %}
+{% set delimiter = '/' %}
+{% endif %}
+<ul class="file-list">
+    {% for dir in dirs %}
+    <li class="folder">
+        <span class="file-type folder-icon"></span>
+        <a href="{{ url_for('repo_content', owner=owner, repo_name=repo_name, path=path + delimiter + dir['name']) }}">{{
+            dir['name'] }}</a>
+    </li>
+    {% endfor %}
+    {% for file in files %}
+    <li>
+        <span class="file-type file-icon"></span>
+        <a href="#" class="edit-file-link" data-filepath="{{ path + '/' + file['name'] }}">{{
+            file['name']
+            }}</a>
+    </li>
+    {% endfor %}
+</ul>
