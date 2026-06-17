@@ -58,6 +58,47 @@ def sanitize_folder_name(name):
         return None
     return name
 
+
+def get_file_icon_url(filename):
+    """Returnerar URL för filtypsikon baserat på filtillägg."""
+    ext = os.path.splitext(filename)[1].lower()
+
+    # Mappa för speciella filtyper
+    icon_map = {
+        '.crd': '🗺️',  # Karta-emoji för CRD-filer
+        '.rw5': '📐',  # Konstruktions-emoji för RW5-filer
+        '.dxf': '✏️',  # Ritning-emoji för DXF-filer
+    }
+
+    # Om det är en speciell filtyp, returnera den Unicode-representationen (som data URL)
+    # Annars använd standardfil-emoji
+    emoji = icon_map.get(ext, '📄')
+
+    # Konvertera emoji till en enkel SVG data-URL för bättre kontroll
+    svg_map = {
+        '.crd': 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><text x="50%25" y="50%25" text-anchor="middle" dy=".3em" font-size="16" font-family="Arial">🗺️</text></svg>',
+        '.rw5': 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><text x="50%25" y="50%25" text-anchor="middle" dy=".3em" font-size="16" font-family="Arial">📐</text></svg>',
+        '.dxf': 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><text x="50%25" y="50%25" text-anchor="middle" dy=".3em" font-size="16" font-family="Arial">✏️</text></svg>',
+    }
+
+    return svg_map.get(ext, 'https://github.githubassets.com/images/icons/emoji/unicode/1f4c4.png')
+
+
+def format_file_size(size_bytes):
+    """Formaterar filstorlek till läsbar format."""
+    if not size_bytes:
+        return '—'
+
+    for unit in ['B', 'KB', 'MB', 'GB']:
+        if size_bytes < 1024:
+            if unit == 'B':
+                return f'{int(size_bytes)} {unit}'
+            else:
+                return f'{size_bytes:.1f} {unit}'
+        size_bytes /= 1024
+
+    return f'{size_bytes:.1f} TB'
+
 # Konfigurera SQLite som databas
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:////app/data/app.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
@@ -75,6 +116,8 @@ def inject_global_variables():
     return {
         "build_date": build_date,
         "build_version": build_version,
+        "get_file_icon_url": get_file_icon_url,
+        "format_file_size": format_file_size,
     }
 
 

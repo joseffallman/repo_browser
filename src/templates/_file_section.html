@@ -1,23 +1,73 @@
 <!-- File Section Component -->
-<!-- Fil- och mappstruktur -->
 {% set delimiter = '' %}
 {% if path %}
 {% set delimiter = '/' %}
 {% endif %}
-<ul class="file-list">
-    {% for dir in dirs %}
-    <li class="folder">
-        <span class="file-type folder-icon"></span>
-        <a href="{{ url_for('repo_content', owner=owner, repo_name=repo_name, path=path + delimiter + dir['name']) }}">{{
-            dir['name'] }}</a>
-    </li>
-    {% endfor %}
-    {% for file in files %}
-    <li>
-        <span class="file-type file-icon"></span>
-        <a href="#" class="edit-file-link" data-filepath="{{ path + '/' + file['name'] }}">{{
-            file['name']
-            }}</a>
-    </li>
-    {% endfor %}
-</ul>
+
+<div class="file-section">
+    <h2 class="section-title">Filer i projektet</h2>
+
+    {% if dirs|length > 0 or files|length > 0 %}
+    <table class="file-table">
+        <thead>
+            <tr>
+                <th class="col-name">Filnamn</th>
+                <th class="col-modified">Senast ändrad</th>
+                <th class="col-size">Storlek</th>
+                <th class="col-actions">Åtgärder</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Mappar -->
+            {% for dir in dirs %}
+            <tr class="folder-row">
+                <td class="col-name">
+                    <span class="file-icon folder-icon"></span>
+                    <a href="{{ url_for('repo_content', owner=owner, repo_name=repo_name, path=path + delimiter + dir['name']) }}" class="folder-link">
+                        {{ dir['name'] }}
+                    </a>
+                </td>
+                <td class="col-modified">—</td>
+                <td class="col-size">—</td>
+                <td class="col-actions">
+                    <a href="{{ url_for('repo_content', owner=owner, repo_name=repo_name, path=path + delimiter + dir['name']) }}" class="action-link">Öppna</a>
+                </td>
+            </tr>
+            {% endfor %}
+
+            <!-- Filer -->
+            {% for file in files %}
+            <tr class="file-row" data-filepath="{{ path + '/' + file['name'] }}">
+                <td class="col-name">
+                    <span class="file-icon" style="background-image: url('{{ get_file_icon_url(file['name']) }}')"></span>
+                    <a href="#" class="edit-file-link" data-filepath="{{ path + '/' + file['name'] }}">
+                        {{ file['name'] }}
+                    </a>
+                </td>
+                <td class="col-modified">
+                    {% if file.get('updated_at') %}
+                        {{ file['updated_at'][:10] }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </td>
+                <td class="col-size">
+                    {% if file.get('size') %}
+                        {{ format_file_size(file['size']) }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </td>
+                <td class="col-actions">
+                    <a href="#" class="action-link edit-file-link" data-filepath="{{ path + '/' + file['name'] }}">Redigera</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <p>Ingen innehåll i denna mapp</p>
+    </div>
+    {% endif %}
+</div>

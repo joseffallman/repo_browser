@@ -1,6 +1,20 @@
+/* Global styles */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color: #24292e;
+    background: #ffffff;
+    margin: 0;
+    padding: 0;
+}
+
 ul {
     list-style-type: none;
     padding: 0;
+    margin: 0;
 }
 
 ul li {
@@ -12,7 +26,7 @@ ul li {
 
 a {
     text-decoration: none;
-    color: #007BFF;
+    color: #0366d6;
 }
 
 a:hover {
@@ -21,15 +35,141 @@ a:hover {
 
 button {
     padding: 10px 20px;
-    background-color: #007BFF;
+    background-color: #28a745;
     color: white;
     border: none;
-    border-radius: 5px;
+    border-radius: 6px;
     cursor: pointer;
+    font-weight: 500;
+    transition: background-color 0.2s;
 }
 
 button:hover {
-    background-color: #0056b3;
+    background-color: #218838;
+}
+
+/* Section styles */
+.section-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 24px 0 16px 0;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e1e4e8;
+    color: #24292e;
+}
+
+.file-section {
+    margin: 20px 0;
+}
+
+/* File table styles - Steg 6: Tabell */
+.file-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid #e1e4e8;
+    background: white;
+}
+
+.file-table thead {
+    background-color: #f6f8fa;
+    border-bottom: 2px solid #e1e4e8;
+}
+
+.file-table th {
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 600;
+    color: #24292e;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.file-table tbody tr {
+    border-bottom: 1px solid #e1e4e8;
+    transition: background-color 0.15s;
+}
+
+.file-table tbody tr:hover {
+    background-color: #f6f8fa;
+}
+
+.file-table td {
+    padding: 12px 16px;
+    vertical-align: middle;
+}
+
+.file-table .col-name {
+    width: 50%;
+}
+
+.file-table .col-modified {
+    width: 20%;
+    font-size: 13px;
+    color: #586069;
+}
+
+.file-table .col-size {
+    width: 15%;
+    font-size: 13px;
+    color: #586069;
+}
+
+.file-table .col-actions {
+    width: 15%;
+    text-align: right;
+}
+
+.file-table .action-link {
+    color: #0366d6;
+    font-size: 13px;
+    padding: 4px 8px;
+    border-radius: 3px;
+    transition: background-color 0.15s;
+}
+
+.file-table .action-link:hover {
+    background-color: #f1f8ff;
+    text-decoration: none;
+}
+
+/* Steg 7: Filtypsikoner */
+.file-table .file-icon {
+    margin-right: 8px;
+    width: 16px;
+    height: 16px;
+    display: inline-block;
+    vertical-align: text-bottom;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.file-table .folder-icon {
+    background-image: url('https://github.githubassets.com/images/icons/emoji/unicode/1f4c1.png');
+}
+
+.file-table .folder-link {
+    font-weight: 600;
+}
+
+.file-table .folder-row td:first-child {
+    color: #0366d6;
+}
+
+/* Empty state */
+.empty-state {
+    padding: 32px 16px;
+    text-align: center;
+    color: #586069;
+    border: 1px solid #e1e4e8;
+    border-radius: 6px;
+    background-color: #f6f8fa;
+}
+
+.empty-state p {
+    margin: 0;
+    font-size: 14px;
 }
 
 .message {
@@ -46,13 +186,10 @@ button:hover {
     align-items: center;
     justify-content: center;
     position: fixed;
-    /* Absolut positionering ändrad till fixed för att alltid vara centrerad på skärmen */
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    /* Centrera laddningsindikatorn */
     z-index: 2010;
-    /* Se till att laddningsindikatorn ligger över trädinnehållet */
 }
 
 .loading-spinner-wrapper {
@@ -73,7 +210,6 @@ button:hover {
 
 .loading-text {
     position: absolute;
-    /* Texten centreras ovanpå spinnern */
     font-size: 16px;
     color: #3498db;
 }
@@ -82,13 +218,12 @@ button:hover {
     0% {
         transform: rotate(0deg);
     }
-
     100% {
         transform: rotate(360deg);
     }
 }
 
-/* Grå overlay*/
+/* Grå overlay */
 .overlay {
     position: fixed;
     top: 0;
@@ -96,9 +231,6 @@ button:hover {
     width: 100%;
     height: 100%;
     background-color: rgba(0, 0, 0, 0.5);
-    /* Halvtransparent svart/grå ton */
     z-index: 2000;
-    /* Ligger under loading-container men över resten */
     display: none;
-    /* Dold som standard */
 }

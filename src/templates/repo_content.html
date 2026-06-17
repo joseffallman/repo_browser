@@ -4,48 +4,6 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v10.2.1/ol.css">
 <style>
-    /* GitHub-liknande filstruktur */
-    .file-list {
-        list-style: none;
-        padding-left: 0;
-        text-align: left;
-    }
-
-    .file-list li {
-        border-bottom: 1px solid #e1e4e8;
-        padding: 8px 10px;
-        display: block;
-        align-items: center;
-    }
-
-    .file-list li a {
-        text-decoration: none;
-        color: #0366d6;
-        font-weight: 600;
-        /* flex-grow: 1;*/
-    }
-
-    .file-list li a:hover {
-        text-decoration: underline;
-    }
-
-    .file-list li .file-type {
-        margin-right: 8px;
-        width: 16px;
-        height: 16px;
-        display: inline-block;
-    }
-
-    .file-list li .folder-icon {
-        background: url('https://github.githubassets.com/images/icons/emoji/unicode/1f4c1.png') no-repeat center center;
-        background-size: contain;
-    }
-
-    .file-list li .file-icon {
-        background: url('https://github.githubassets.com/images/icons/emoji/unicode/1f4c4.png') no-repeat center center;
-        background-size: contain;
-    }
-
     /* Plus och upload knapp */
     .plus-button,
     .upload-button,
@@ -62,6 +20,14 @@
         line-height: 50px;
         cursor: pointer;
         padding: 0px 0px;
+        transition: background-color 0.2s;
+    }
+
+    .plus-button:hover,
+    .upload-button:hover,
+    .search-button:hover,
+    .fastighet-button:hover {
+        background-color: #0056b3;
     }
 
     .plus-button {
