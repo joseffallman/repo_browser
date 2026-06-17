@@ -1,7 +1,8 @@
 {% if projects %}
 <!-- Export Section Component -->
 <div class="card mb-3">
-    <div class="card-header">
+    <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-box-arrow-up-right fs-4"></i>
         <h5 class="mb-0">Exportera data</h5>
     </div>
     <div class="card-body">
@@ -16,7 +17,7 @@
                     </option>
                     {% endfor %}
                 </select>
-                <button type="submit" id="exportProject" class="btn btn-primary">Exportera</button>
+                <button type="submit" id="exportProject" class="btn btn-primary btn-lg">Exportera</button>
             </div>
         </form>
     </div>
