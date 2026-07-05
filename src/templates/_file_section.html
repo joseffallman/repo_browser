@@ -1,73 +1,56 @@
 <!-- File Section Component -->
+<!-- Fil- och mappstruktur -->
 {% set delimiter = '' %}
 {% if path %}
 {% set delimiter = '/' %}
 {% endif %}
 
-<div class="file-section">
-    <h2 class="section-title">Filer i projektet</h2>
+{# Sammanslå mappar och filer så att allt visas i samma tabell #}
+{% set entries = dirs + files %}
 
-    {% if dirs|length > 0 or files|length > 0 %}
+<div class="file-table-container">
     <table class="file-table">
         <thead>
             <tr>
-                <th class="col-name">Filnamn</th>
-                <th class="col-modified">Senast ändrad</th>
-                <th class="col-size">Storlek</th>
-                <th class="col-actions">Åtgärder</th>
+                <th class="filename-col">Namn</th>
+                <th class="modified-col">Senast ändrad</th>
+                <th class="size-col">Storlek</th>
+                <th class="actions-col">Åtgärder</th>
             </tr>
         </thead>
         <tbody>
-            <!-- Mappar -->
-            {% for dir in dirs %}
-            <tr class="folder-row">
-                <td class="col-name">
-                    <span class="file-icon folder-icon"></span>
-                    <a href="{{ url_for('repo_content', owner=owner, repo_name=repo_name, path=path + delimiter + dir['name']) }}" class="folder-link">
-                        {{ dir['name'] }}
-                    </a>
-                </td>
-                <td class="col-modified">—</td>
-                <td class="col-size">—</td>
-                <td class="col-actions">
-                    <a href="{{ url_for('repo_content', owner=owner, repo_name=repo_name, path=path + delimiter + dir['name']) }}" class="action-link">Öppna</a>
-                </td>
-            </tr>
-            {% endfor %}
-
-            <!-- Filer -->
-            {% for file in files %}
-            <tr class="file-row" data-filepath="{{ path + '/' + file['name'] }}">
-                <td class="col-name">
-                    <span class="file-icon" style="background-image: url('{{ get_file_icon_url(file['name']) }}')"></span>
-                    <a href="#" class="edit-file-link" data-filepath="{{ path + '/' + file['name'] }}">
-                        {{ file['name'] }}
-                    </a>
-                </td>
-                <td class="col-modified">
-                    {% if file.get('updated_at') %}
-                        {{ file['updated_at'][:10] }}
+            {% for entry in entries %}
+            <tr class="file-row {{ 'folder-row' if entry['type'] == 'dir' else 'file-row' }}">
+                <td class="filename-cell">
+                    {% if entry['type'] == 'dir' %}
+                        <span class="file-icon folder" data-extension="folder"></span>
+                        <a href="{{ url_for('repo_content', owner=owner, repo_name=repo_name, path=path + delimiter + entry['name']) }}">{{ entry['name'] }}</a>
                     {% else %}
-                        —
+                        {% set ext = entry['name'].split('.')[-1].lower() if '.' in entry['name'] else '' %}
+                        <span class="file-icon" data-extension="{{ ext }}"></span>
+                        <a href="#" class="edit-file-link" data-filepath="{{ path + '/' + entry['name'] }}">{{ entry['name'] }}</a>
                     {% endif %}
                 </td>
-                <td class="col-size">
-                    {% if file.get('size') %}
-                        {{ format_file_size(file['size']) }}
-                    {% else %}
-                        —
+                <td class="modified-cell">
+                    {% if entry['type'] == 'dir' %}-{% else %}{{ entry.get('updated_at', '-') }}{% endif %}
+                </td>
+                <td class="size-cell">
+                    {% if entry['type'] == 'dir' %}-{% else %}
+                        {% if entry.get('size') %}
+                            {% set size = entry['size'] %}
+                            {% if size < 1024 %}{{ size }} B{% elif size < 1024 * 1024 %}{{ "%.1f"|format(size / 1024) }} KB{% else %}{{ "%.1f"|format(size / 1024 / 1024) }} MB{% endif %}
+                        {% else %}-{% endif %}
                     {% endif %}
                 </td>
-                <td class="col-actions">
-                    <a href="#" class="action-link edit-file-link" data-filepath="{{ path + '/' + file['name'] }}">Redigera</a>
+                <td class="actions-cell">
+                    {% if entry['type'] == 'dir' %}
+                        <a class="btn" href="{{ url_for('repo_content', owner=owner, repo_name=repo_name, path=path + delimiter + entry['name']) }}">Öppna</a>
+                    {% else %}
+                        <button class="edit-btn" data-filepath="{{ path + '/' + entry['name'] }}">Redigera</button>
+                    {% endif %}
                 </td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
-    {% else %}
-    <div class="empty-state">
-        <p>Ingen innehåll i denna mapp</p>
-    </div>
-    {% endif %}
 </div>
