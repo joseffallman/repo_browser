@@ -154,6 +154,26 @@ a {
     color: #007BFF;
 }
 
+.home-link {
+    color: #0366d6;
+    display: inline-flex;
+    align-items: center;
+}
+
+.home-link:hover,
+.home-link:focus {
+    text-decoration: underline;
+}
+
+.home-icon {
+    width: 1rem;
+    height: 1rem;
+    display: inline-block;
+    color: currentColor;
+    fill: currentColor;
+    stroke: none;
+}
+
 a:hover {
     text-decoration: underline;
 }
