@@ -14,7 +14,7 @@
             <i class="bi bi-files fs-4"></i>
             <h5 class="mb-0">Filer i mappen</h5>
         </div>
-        <span class="section-count">{{ (files|default([], true))|length }} filer</span>
+        <span class="section-count">{{ entries|length }} objekt</span>
     </div>
     <div class="section-card-body">
         <div class="file-table-container">
@@ -24,7 +24,6 @@
                         <th class="filename-col">Namn</th>
                         <th class="modified-col">Senast ändrad</th>
                         <th class="size-col">Storlek</th>
-                        <th class="actions-col">Åtgärder</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -49,13 +48,6 @@
                                     {% set size = entry['size'] %}
                                     {% if size < 1024 %}{{ size }} B{% elif size < 1024 * 1024 %}{{ "%.1f"|format(size / 1024) }} KB{% else %}{{ "%.1f"|format(size / 1024 / 1024) }} MB{% endif %}
                                 {% else %}-{% endif %}
-                            {% endif %}
-                        </td>
-                        <td class="actions-cell">
-                            {% if entry['type'] == 'dir' %}
-                                <a class="btn" href="{{ url_for('repo_content', owner=owner, repo_name=repo_name, path=path + delimiter + entry['name']) }}">Öppna</a>
-                            {% else %}
-                                <button class="edit-btn" data-filepath="{{ path + '/' + entry['name'] }}">Redigera</button>
                             {% endif %}
                         </td>
                     </tr>
