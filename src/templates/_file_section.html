@@ -16,6 +16,26 @@
         </div>
         <span class="section-count">{{ entries|length }} objekt</span>
     </div>
+    <div class="section-card-actions d-flex flex-wrap align-items-center justify-content-end gap-2">
+        <div class="folder-actions d-flex flex-wrap align-items-center" role="group" aria-label="Mappåtgärder">
+            <button type="button" class="btn btn-sm btn-primary" onclick="goToFastighet()" data-bs-toggle="tooltip" title="Visa fastighet" aria-label="Visa fastighet">
+                <span class="visually-hidden">Hämta fastighetsdata till projekt.</span>
+                <span class="iconify" data-icon="mdi-map-outline"></span>
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" id="openCreateModal" data-bs-toggle="tooltip" title="Skapa ny mapp" aria-label="Skapa ny mapp">
+                <span class="visually-hidden">Skapa ny mapp</span>
+                <span class="iconify" data-icon="mdi-folder-plus-outline"></span>
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" id="openUploadModal" data-bs-toggle="tooltip" title="Ladda upp fil" aria-label="Ladda upp fil">
+                <span class="visually-hidden">Ladda upp fil</span>
+                <span class="iconify" data-icon="mdi-file-upload-outline"></span>
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" id="openSearchModalFolder" data-bs-toggle="tooltip" title="Sök i repo" aria-label="Sök i repo">
+                <span class="visually-hidden">Sök i repo</span>
+                <span class="iconify" data-icon="mdi-magnify"></span>
+            </button>
+        </div>
+    </div>
     <div class="section-card-body">
         <div class="file-table-container">
             <table class="file-table">

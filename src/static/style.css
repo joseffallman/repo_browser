@@ -89,7 +89,6 @@ ul li:hover {
 
 /* Filliste som tabell */
 .file-table-container {
-    margin-top: 24px;
     margin-bottom: 24px;
     overflow-x: auto;
     border-radius: 4px;
@@ -327,4 +326,45 @@ button.edit-btn {
     /* Ligger under loading-container men över resten */
     display: none;
     /* Dold som standard */
+}
+
+/* Folder actions: knappar som visas vid listan av filer */
+.section-card-actions {
+    padding: 0rem 1.1rem;
+}
+
+.folder-actions {
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+.folder-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    font-size: 0.9rem;
+    min-width: 44px;
+}
+
+.section-card-actions .section-count {
+    font-size: 0.9rem;
+    color: #6c757d;
+}
+
+/* Kompaktera för små skärmar */
+@media (max-width: 800px) {
+    .section-card-actions {
+        padding: 0rem 1.1rem;
+    }
+    .folder-actions {
+        gap: 8px;
+        justify-content: flex-start;
+    }
+    .folder-actions button {
+        padding: 8px 10px;
+        font-size: 0.85rem;
+    }
 }

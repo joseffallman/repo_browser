@@ -13,6 +13,7 @@
         </button>
         <ul class="dropdown-menu dropdown-menu-end">
             <li><a class="dropdown-item" href="{{ url_for('repos') }}">Hem</a></li>
+            <li><a class="dropdown-item" href="#" id="openSearchModalHeader">Sök</a></li>
             <li><a class="dropdown-item" href="{{ url_for('logout') }}">Logga ut</a></li>
         </ul>
     </div>
@@ -483,24 +484,7 @@
 {% block body %}
 
 <!-- Fastighet-knapp -->
-<button class="fastighet-button" onclick="goToFastighet()">
-    <span class="iconify" data-icon="mdi-map-outline"></span>
-</button>
-
-<!-- Plus-knapp -->
-<button class="plus-button" id="openCreateModal">
-    <span class="iconify" data-icon="mdi-folder-plus-outline"></span>
-</button>
-
-<!-- Upload-knapp -->
-<button class="upload-button" id="openUploadModal">
-    <span class="iconify" data-icon="mdi-file-upload-outline"></span>
-</button>
-
-<!-- Sök-knapp -->
-<button class="search-button" id="openSearchModal">
-    <span class="iconify" data-icon="mdi-search"></span>
-</button>
+<!-- NOTE: Repo action buttons moved into the file section header to avoid floating duplicates on small screens -->
 
 <!-- Modal för sökning -->
 <div id="searchModal" class="modal fade" tabindex="-1" aria-labelledby="searchModalLabel" aria-hidden="true">
@@ -806,11 +790,23 @@
         uploadFileModal.show();
     }
 
-    // Öppna modalen för att söka
-    document.getElementById('openSearchModal').onclick = function () {
-        var searchModal = new bootstrap.Modal(document.getElementById('searchModal'));
-        searchModal.show();
+    // Öppna sökmodal från header eller avsnittsknapp (om den finns)
+    var openSearchHeader = document.getElementById('openSearchModalHeader');
+    if (openSearchHeader) {
+        openSearchHeader.addEventListener('click', function (e) {
+            e.preventDefault();
+            var searchModal = new bootstrap.Modal(document.getElementById('searchModal'));
+            searchModal.show();
+        });
+    }
 
+    var openSearchFolder = document.getElementById('openSearchModalFolder');
+    if (openSearchFolder) {
+        openSearchFolder.addEventListener('click', function (e) {
+            e.preventDefault();
+            var searchModal = new bootstrap.Modal(document.getElementById('searchModal'));
+            searchModal.show();
+        });
     }
 
     // Gå till fastighet-sidan
@@ -830,6 +826,27 @@
                 callback(false);
             });
     }
+</script>
+<script>
+    // Initiera Bootstrap-tooltips och touch-fallback
+    document.addEventListener('DOMContentLoaded', function () {
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.forEach(function (el) {
+            new bootstrap.Tooltip(el, { trigger: 'hover focus' });
+        });
+
+        // Touch fallback: visa tooltip vid touchstart i ~2s
+        if ('ontouchstart' in window) {
+            tooltipTriggerList.forEach(function (el) {
+                el.addEventListener('touchstart', function (e) {
+                    var tip = bootstrap.Tooltip.getInstance(el) || new bootstrap.Tooltip(el);
+                    tip.show();
+                    setTimeout(function () { try { tip.hide(); } catch (err) { } }, 2000);
+                    // Allow the button action to still run
+                });
+            });
+        }
+    });
 </script>
 <script>
     // Hantera sökningen
