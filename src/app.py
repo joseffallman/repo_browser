@@ -269,11 +269,6 @@ def admin_dashboard():
 @login_required
 def repo_content(owner, repo_name, path):
     try:
-        before_request()
-        gitea = OAuth2Session(client_id, token=session["oauth_token"])
-
-        api_url = f"{api_base_url}/repos/{owner}/{repo_name}/contents/{path}"
-        # Dela upp path i delar och bygg upp current_paths
         path_parts = path.split("/")
         current_paths = []
         temp_path = ""
@@ -281,37 +276,6 @@ def repo_content(owner, repo_name, path):
             temp_path = temp_path + "/" + part if temp_path else part
             current_paths.append((temp_path, part))
 
-        response = gitea.get(api_url)
-        response.raise_for_status()
-        contents = response.json()
-        files = [
-            item
-            for item in contents
-            if item["type"] == "file" and not item["name"].startswith(".")
-        ]
-        dirs = [
-            item
-            for item in contents
-            if item["type"] == "dir" and not item["name"].startswith(".")
-        ]
-        projects = [item for item in contents if item["name"].endswith(".crd")]
-        settingsCRS = ""
-        settingsFilePath = ""
-        if len(projects):
-            settingsCRS = find_settings_file(
-                owner, repo_name, os.path.dirname(
-                    projects[0]["path"]), "defaultCrs"
-            )
-            projectsSettingFile = next(
-                (
-                    item
-                    for item in contents
-                    if item["type"] == "file" and item["name"].lower() == "settings.ini"
-                ),
-                None,
-            )
-            if projectsSettingFile:
-                settingsFilePath = projectsSettingFile["path"]
 
         session["owner"] = owner  # Spara ägarnamnet i sessionen
 
@@ -322,12 +286,7 @@ def repo_content(owner, repo_name, path):
                 repo_name=repo_name,
                 path=path,
                 current_paths=current_paths,
-                files=files,
-                dirs=dirs,
-                projects=projects,
-                settingsCRS=settingsCRS,
                 crs_list=crs_list,
-                settingsFilePath=settingsFilePath,
             )
         else:
             return render_template(
@@ -336,12 +295,7 @@ def repo_content(owner, repo_name, path):
                 repo_name=repo_name,
                 path=path,
                 current_paths=current_paths,
-                files=files,
-                dirs=dirs,
-                projects=projects,
-                settingsCRS=settingsCRS,
                 crs_list=crs_list,
-                settingsFilePath=settingsFilePath,
             )
     except HTTPError as http_err:
         flash(
@@ -487,24 +441,30 @@ def fetch_file_info(owner, repo_name, path):
         raise e
 
 
-def find_settings_file(owner, repo_name, path, setting, max_levels=3):
-    """Letar efter settings.ini filen i denna mapp eller tre våningar upp."""
+def find_settings_file(owner, repo_name, path, setting, max_levels=3) -> tuple[str, str]:
+    """Letar efter settings.ini filen i denna mapp eller tre våningar upp.
+    Returnerar tuple med settings.ini path och defaultCrs värde, annars tom sträng."""
     try:
         before_request()
         gitea = OAuth2Session(client_id, token=session["oauth_token"])
         current_path = path
+        projectsSettings_path = ""
         for _ in range(max_levels):
             settings_path = os.path.join(current_path, "settings.ini")
             # Kontrollera om filen existerar
             response = gitea.get(
                 f"{api_base_url}/repos/{owner}/{repo_name}/contents/{settings_path}"
             )
+
+            if response.status_code == 200 and current_path == path:
+                projectsSettings_path = settings_path
+
             crs = check_crs_in_settings(response, setting)
             if crs is not None:
-                return crs.rstrip("\\n")
+                return projectsSettings_path, crs.rstrip("\\n")
             # Gå en nivå upp
             current_path = os.path.dirname(current_path)
-        return ""
+        return projectsSettings_path, ""
 
     except HTTPError as http_err:
         raise http_err
@@ -589,6 +549,56 @@ def get_file_content(repo_name, owner):
             # För icke-CRD-filer, returnera innehållet som text
             file_content = file_content.decode("utf-8", errors="ignore")
             return jsonify({"content": file_content})
+    except HTTPError as http_err:
+        return jsonify({"error": f"HTTP-fel: {http_err}"}), 500
+    except Exception as e:
+        return jsonify({"error": f"Fel: {e}"}), 500
+
+
+
+@app.route("/repo/<owner>/<repo_name>/contents_json", methods=["GET"])
+@login_required
+def contents_json(owner, repo_name):
+    """Returnerar paginerat JSON-innehåll för en specifik mapp. Detta används av klienten för infinite-scroll.
+    Params: path, page, per_page
+    """
+    path = request.args.get("path", "")
+    try:
+        page = int(request.args.get("page", 1))
+    except ValueError:
+        page = 1
+    try:
+        per_page = int(request.args.get("per_page", 50))
+    except ValueError:
+        per_page = 50
+
+    per_page = max(1, min(per_page, 500))
+
+    try:
+        before_request()
+        gitea = OAuth2Session(client_id, token=session["oauth_token"])
+
+        resp = gitea.get(f"{api_base_url}/repos/{owner}/{repo_name}/contents/{path}")
+        resp.raise_for_status()
+        contents = resp.json()
+
+        if page == 1:
+            projects = [item for item in contents if item.get("name"," ").endswith('.crd')]
+
+        total = len(contents)
+        start = (page - 1) * per_page
+        end = start + per_page
+        paged = contents[start:end]
+        has_more = end < total
+
+        return jsonify({
+            "entries": paged,
+            "total": total,
+            "projects": projects,
+            "page": page,
+            "per_page": per_page,
+            "has_more": has_more,
+        })
     except HTTPError as http_err:
         return jsonify({"error": f"HTTP-fel: {http_err}"}), 500
     except Exception as e:

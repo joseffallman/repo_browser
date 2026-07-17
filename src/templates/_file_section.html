@@ -1,20 +1,11 @@
 <!-- File Section Component -->
-<!-- Fil- och mappstruktur -->
-{% set delimiter = '' %}
-{% if path %}
-{% set delimiter = '/' %}
-{% endif %}
-
-{# Sammanslå mappar och filer så att allt visas i samma tabell #}
-{% set entries = dirs + files %}
-
-<div class="section-card">
+<div class="section-card" id="file_card">
     <div class="section-card-header d-flex justify-content-between align-items-center">
         <div class="d-flex align-items-center gap-2">
             <i class="bi bi-files fs-4"></i>
             <h5 class="mb-0">Filer i mappen</h5>
         </div>
-        <span class="section-count">{{ entries|length }} objekt</span>
+        <span class="section-count">0 objekt</span>
     </div>
     <div class="section-card-actions d-flex flex-wrap align-items-center justify-content-end gap-2">
         <div class="folder-actions d-flex flex-wrap align-items-center" role="group" aria-label="Mappåtgärder">
@@ -37,7 +28,7 @@
         </div>
     </div>
     <div class="section-card-body">
-        <div class="file-table-container">
+        <div class="file-table-container" id="file-table-container" data-page="0" data-per-page="50" data-path="{{ path }}" data-owner="{{ owner }}" data-repo="{{ repo_name }}">
             <table class="file-table">
                 <thead>
                     <tr>
@@ -47,33 +38,149 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for entry in entries %}
-                    <tr class="file-row {{ 'folder-row' if entry['type'] == 'dir' else 'file-row' }}">
-                        <td class="filename-cell">
-                            {% if entry['type'] == 'dir' %}
-                                <span class="file-icon folder" data-extension="folder"></span>
-                                <a href="{{ url_for('repo_content', owner=owner, repo_name=repo_name, path=path + delimiter + entry['name']) }}">{{ entry['name'] }}</a>
-                            {% else %}
-                                {% set ext = entry['name'].split('.')[-1].lower() if '.' in entry['name'] else '' %}
-                                <span class="file-icon" data-extension="{{ ext }}"></span>
-                                <a href="#" class="edit-file-link" data-filepath="{{ path + '/' + entry['name'] }}">{{ entry['name'] }}</a>
-                            {% endif %}
-                        </td>
-                        <td class="modified-cell">
-                            {% if entry['type'] == 'dir' %}-{% else %}{{ entry.get('updated_at', '-') }}{% endif %}
-                        </td>
-                        <td class="size-cell">
-                            {% if entry['type'] == 'dir' %}-{% else %}
-                                {% if entry.get('size') %}
-                                    {% set size = entry['size'] %}
-                                    {% if size < 1024 %}{{ size }} B{% elif size < 1024 * 1024 %}{{ "%.1f"|format(size / 1024) }} KB{% else %}{{ "%.1f"|format(size / 1024 / 1024) }} MB{% endif %}
-                                {% else %}-{% endif %}
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
                 </tbody>
             </table>
+            <div id="file-list-sentinel" style="height:1px"></div>
+            <div id="file-loading" class="small text-muted mt-2" style="display:none">Laddar…</div>
         </div>
     </div>
 </div>
+
+<script>
+(function(){
+    const container = document.getElementById('file-table-container');
+    if (!container) return;
+
+    const owner = container.dataset.owner;
+    const repo = container.dataset.repo;
+    const path = container.dataset.path;
+    const baseUrl = "{{ url_for('repo_content', owner=owner, repo_name=repo_name) }}";
+    let page = parseInt(container.dataset.page || '1', 10);
+    const perPage = parseInt(container.dataset.perPage || container.dataset.per_page || '50', 10) || 50;
+    let loading = false;
+    let hasMore = true;
+    const tbody = container.querySelector('tbody');
+
+    function formatSize(size) {
+        if (size === undefined || size === null || size === '') return '-';
+        if (size < 1024) return `${size} B`;
+        if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+        return `${(size / 1024 / 1024).toFixed(1)} MB`;
+    }
+
+    function appendRow(entry, isDir) {
+        const tr = document.createElement('tr');
+        tr.className = isDir ? 'folder-row' : 'file-row';
+
+        const nameCell = document.createElement('td');
+        nameCell.className = 'filename-cell';
+
+        const icon = document.createElement('span');
+        icon.className = isDir ? 'file-icon folder' : 'file-icon';
+        icon.setAttribute('data-extension', isDir ? 'folder' : (entry.name.split('.').pop().toLowerCase() || ''));
+
+        const link = document.createElement('a');
+        link.href = baseUrl + entry.path;
+        link.className = isDir ? '' : 'edit-file-link';
+        if (!isDir) {
+            link.dataset.filepath = `${path}/${entry.name}`;
+        }
+        link.textContent = entry.name;
+
+        nameCell.appendChild(icon);
+        nameCell.appendChild(link);
+
+        const modCell = document.createElement('td');
+        modCell.className = 'modified-cell';
+
+        if (!entry.last_committer_date) {
+            modCell.textContent = "-";
+        } else {
+            const date = new Date(entry.last_committer_date);
+
+            const locale = navigator.language; // sv-SE
+
+            modCell.textContent = date.toLocaleDateString(locale);
+            modCell.title = date.toLocaleString(locale, {
+                dateStyle: "full",
+                timeStyle: "medium",
+                timeZone: "UTC"
+            });
+        }
+
+        const sizeCell = document.createElement('td');
+        sizeCell.className = 'size-cell';
+        sizeCell.textContent = isDir ? '-' : formatSize(entry.size);
+
+        tr.appendChild(nameCell);
+        tr.appendChild(modCell);
+        tr.appendChild(sizeCell);
+        tbody.appendChild(tr);
+    }
+
+    async function loadNext() {
+        if (loading || !hasMore) return;
+
+        loading = true;
+        const nextPage = page + 1;
+        const loadingEl = document.getElementById('file-loading');
+        const sectionCount = document.querySelector(".section-count");
+
+        if (loadingEl) {
+            loadingEl.style.display = 'block';
+            loadingEl.textContent = 'Laddar…';
+        }
+
+        try {
+            const resp = await fetch(`/repo/${owner}/${repo}/contents_json?path=${encodeURIComponent(path)}&page=${nextPage}&per_page=${perPage}`);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+
+            if (data && data.entries) {
+                data.entries.forEach((entry) => appendRow(entry, entry.type === "dir"));
+
+                // Update section count if available
+                if (sectionCount && data.total !== undefined) {
+                    sectionCount.textContent = `${data.total} objekt`;
+                }
+
+                // Update project if available
+                if (data.projects) {
+                    addProjects(data.projects);
+                }
+
+                hasMore = data.has_more;
+                page = data.page || nextPage;
+            } else {
+                hasMore = false;
+            }
+        } catch (error) {
+            console.error('Failed to load more files', error);
+            hasMore = false;
+        } finally {
+            loading = false;
+            if (loadingEl) {
+                if (hasMore) {
+                    loadingEl.textContent = 'Ladda fler…';
+                } else {
+                    loadingEl.style.display = 'none';
+                }
+            }
+        }
+    }
+
+    const sentinel = document.getElementById('file-list-sentinel');
+    if (window.IntersectionObserver && sentinel) {
+        const obs = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                    loadNext();
+                }
+            });
+        }, { rootMargin: '200px' });
+        obs.observe(sentinel);
+    }
+
+    document.addEventListener("DOMContentLoaded", loadNext());
+})();
+</script>
