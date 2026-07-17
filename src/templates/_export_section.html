@@ -1,6 +1,5 @@
-{% if projects %}
 <!-- Export Section Component -->
-<div class="section-card">
+<div class="section-card" id="export_card">
     <div class="section-card-header d-flex align-items-center gap-2">
         <i class="bi bi-box-arrow-up-right fs-4"></i>
         <h5 class="mb-0">Exportera data</h5>
@@ -12,7 +11,7 @@
             <div class="d-flex flex-column flex-sm-row gap-2 align-items-center">
                 <select name="exportCRS" id="exportCRS" class="form-select flex-grow-1">
                     {% for crs in crs_list %}
-                    <option value="{{ crs.code }}" {% if settingsCRS.lower()==crs.code.lower() %}selected{% endif %}>
+                    <option value="{{ crs.code }}">
                         {{ crs.name }}
                     </option>
                     {% endfor %}
@@ -22,4 +21,3 @@
         </form>
     </div>
 </div>
-{% endif %}

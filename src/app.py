@@ -543,8 +543,11 @@ def get_file_content(repo_name, owner):
             rw5_result = read_rw5_data(
                 rw5_content.decode("utf-8", errors="ignore"))
 
+            # Hämtar inställningar från settings.ini filen
+            proj_settings_path, settingsCRS = find_settings_file(owner, repo_name, os.path.dirname(path), "defaultCrs")
+
             # Returnera båda resultaten
-            return jsonify({"content": file_content_json, "info": rw5_result})
+            return jsonify({"content": file_content_json, "info": rw5_result, "settings": {"proj_settings_path": proj_settings_path, "settingsCRS": settingsCRS}})
         else:
             # För icke-CRD-filer, returnera innehållet som text
             file_content = file_content.decode("utf-8", errors="ignore")

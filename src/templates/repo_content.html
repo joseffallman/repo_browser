@@ -138,6 +138,7 @@
         .modal-content {
             min-height: 100%;
             border-radius: 0px;
+            border: 0px;
         }
     }
 
@@ -587,6 +588,7 @@
             <button class="tablinks" id="mapTab" style="display:none;" onclick="openTab(event, 'Map')">Karta</button>
             <button class="tablinks" id="editCode" style="display:none;"
                 onclick="openTab(event, 'editPointCode')">Redigera punktkod</button>
+            <button class="tablinks" id="exportTab" style="display:none;" onclick="openTab(event, 'Export')">Exportera</button>
         </div>
 
         <!-- Flikinnehåll -->
@@ -675,6 +677,31 @@
             <div id="map"></div>
             <span id="map-info-filter" class="text-secondary fw-lighter"></span>
             <button type="button" class="btn btn-primary" onclick="fitMarkers()">Återställ zoomnivå</button>
+            <button id="closeEditModal" type="button" class="btn btn-danger">Avbryt</button>
+        </div>
+
+        <div id="Export" class="tabcontent">
+            <p class="h3">Exportera</p>
+            <p class="filepathlabel small"></p>
+            <p class="text">Starta en ny exportering av projektet. Kom ihåg att spara dina ändringar innan exporten påbörjas.</p>
+            <form action="{{ url_for('export_projekt', owner=owner, repo_name=repo_name, path=path) }}" method="post"
+                id="exportForm">
+                <label for="exportCRS" class="form-label">Koordinatsystem:</label>
+                <div class="d-flex flex-column flex-sm-row gap-2 align-items-center">
+                    <select name="exportCRS" id="exportCRS" class="form-select flex-grow-1">
+                        {% for crs in crs_list %}
+                        <option value="{{ crs.code }}">
+                            {{ crs.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" id="exportProject" class="btn btn-primary btn-lg">Exportera</button>
+                </div>
+                <input type="hidden" name="defaultCRS" id="defaultCRS" value="">
+                <input type="hidden" name="settingsFilePath" value="">
+                <input type="hidden" name="project" value="">
+            </form>
+            <p> </p>
             <button id="closeEditModal" type="button" class="btn btn-danger">Avbryt</button>
         </div>
 
@@ -1780,12 +1807,31 @@
         }
     });
 </script>
+<script>
+    // Funktioner för Export-fliken
+    function setExportCRS(settings) {
+        const form = document.getElementById("exportForm");
+        form.elements["defaultCRS"].value = settings.settingsCRS;
+        form.elements["settingsFilePath"].value = settings.proj_settings_path;
+        const select_CRS = form.elements["exportCRS"];
+        const settingsCRS = settings.settingsCRS.toLowerCase();
+
+        for (const option of select_CRS.options) {
+            if (option.value.toLowerCase() === settingsCRS) {
+                select_CRS.value = option.value;
+                break;
+            }
+        }
+
+    };
+</script>
 
 <script>
     // Öppna redigeringsmodalen
     function openEditModal(filePath, editProject = false) {
         document.getElementById("mapTab").style.display = "none";
         document.getElementById("editCode").style.display = "none";
+        document.getElementById("exportTab").style.display = "none";
         document.getElementById("editTab").style.display = "inline-block";
         document.getElementById('editFilePath').value = "";
         document.getElementById('editFileContent').value = "";
@@ -1823,16 +1869,19 @@
                 if (editProject) {
                     document.getElementById("mapTab").style.display = "inline-block";
                     document.getElementById("editCode").style.display = "inline-block";
+                    document.getElementById("exportTab").style.display = "inline-block";
                     //openTab(null, 'Map');  // Öppna kartfliken
                     document.getElementById("mapTab").click();
                     setProjection(data.info.CRS);
                     displayMap(JSON.parse(data.content));  // Visa kartan
                     setCurrentPointData(JSON.parse(data.content)); // Visa punktdatan
                     renderPointsList(); // Visa punktkodslista
+                    setExportCRS(data.settings); // Visa exportinställningar
                     document.getElementById("editCode").click();
                 } else {
                     document.getElementById("mapTab").style.display = "none";
                     document.getElementById("editCode").style.display = "none";
+                    document.getElementById("exportTab").style.display = "none";
                     //openTab(null, 'FileContent');  // Öppna filfliken
                     // Öppna den första fliken som standard
                     document.getElementById("defaultOpen").click();
@@ -1860,6 +1909,9 @@
             event.preventDefault();
             const selectedOption = document.getElementById("editProject").elements["project"].value;
             const project = JSON.parse(selectedOption);
+
+            const form = document.getElementById("exportForm");
+            form.elements["project"].value = selectedOption; // Sätt värdet på exportForm
             openEditModal(project.path, editProject = true);
         }
     });

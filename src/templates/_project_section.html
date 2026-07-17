@@ -5,6 +5,9 @@
         <h5 class="mb-0">Projekt</h5>
     </div>
     <div class="section-card-body">
+        <p id="noProjectsMessage" class="text-muted small mb-0" style="display:none;">
+            Det finns inget projekt i den här mappen.
+        </p>
         <form action="{{ url_for('export_projekt', owner=owner, repo_name=repo_name, path=path) }}" method="post"
             id="editProject">
             <label for="project" class="form-label">Välj projekt:</label>
@@ -12,10 +15,8 @@
                 <option value=''>Laddar projekt…</option>
             </select>
             <div class="d-grid">
-                <button type="button" id="openEditProject" class="btn btn-secondary">Redigera projekt</button>
+                <button type="button" id="openEditProject" class="btn btn-primary">Redigera projekt</button>
             </div>
-            <input type="hidden" name="defaultCRS" id="defaultCRS" value="{{settingsCRS}}">
-            <input type="hidden" name="settingsFilePath" value="{{settingsFilePath}}">
         </form>
     </div>
 </div>
@@ -23,8 +24,23 @@
 <script>
 function addProjects(items){
     const select = document.getElementById('project');
+    const form = document.getElementById('editProject');
+    const message = document.getElementById('noProjectsMessage');
+    const body = select.closest('.section-card-body');
+
     // Remove initial placeholder
     if(select.options.length === 1 && select.options[0].value === '') select.options.length = 0;
+
+    if (!Array.isArray(items) || items.length === 0) {
+        if (form) form.style.display = 'none';
+        if (message) message.style.display = 'block';
+        return;
+    }
+
+    if (body) body.style.display = '';
+    if (form) form.style.display = '';
+    if (message) message.style.display = 'none';
+
     items.forEach(p => {
         const opt = document.createElement('option');
         opt.value = JSON.stringify(p);
