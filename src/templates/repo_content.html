@@ -985,20 +985,23 @@
             });
     });
 
-    // Ladda mappar dynamiskt med event delegation och laddar-symbol
-    document.addEventListener('DOMContentLoaded', function () {
-        var searchtreeList = document.getElementById("treeList");
+    // // Ladda mappar dynamiskt med event delegation och laddar-symbol
+    // Tyvvärr leder detta till flera buggar,
+    // bla så slutar knapparna att fungera (uppladdning, skapa mapp, sök osv).
 
-        searchtreeList.addEventListener('click', function (event) {
-            if (event.target.tagName === 'A' && event.target.closest('.searchresult')) {
-                event.preventDefault();
-                let url = event.target.getAttribute('href');
-                load_tree_content(url)
-                var searchModal = bootstrap.Modal.getInstance(document.getElementById('searchModal'));
-                searchModal.hide();
-            }
-        });
-    });
+    // document.addEventListener('DOMContentLoaded', function () {
+    //     var searchtreeList = document.getElementById("treeList");
+
+    //     searchtreeList.addEventListener('click', function (event) {
+    //         if (event.target.tagName === 'A' && event.target.closest('.searchresult')) {
+    //             event.preventDefault();
+    //             let url = event.target.getAttribute('href');
+    //             load_tree_content(url)
+    //             var searchModal = bootstrap.Modal.getInstance(document.getElementById('searchModal'));
+    //             searchModal.hide();
+    //         }
+    //     });
+    // });
 
     // Hämta kryssknappen och inputfältet
     document.getElementById('clearSearchTerm').addEventListener('click', function () {
@@ -2036,6 +2039,12 @@
             .then(html => {
                 // Uppdatera innehållet
                 treeContainer.innerHTML = html;
+
+                // Om det finns en funktion för att ladda filinnehåll, anropa den
+                if (window.loadFileListContent) {
+                    window.loadFileListContent();
+                }
+
                 // Uppdatera URL:en i adressfältet
                 if (updateHistory) {
                     history.pushState({ url: url }, '', url);

@@ -48,18 +48,18 @@
 
 <script>
 (function(){
-    const container = document.getElementById('file-table-container');
+    let container = document.getElementById('file-table-container');
     if (!container) return;
 
     const owner = container.dataset.owner;
     const repo = container.dataset.repo;
-    const path = container.dataset.path;
+    let path = container.dataset.path;
     const baseUrl = "{{ url_for('repo_content', owner=owner, repo_name=repo_name) }}";
     let page = parseInt(container.dataset.page || '1', 10);
     const perPage = parseInt(container.dataset.perPage || container.dataset.per_page || '50', 10) || 50;
     let loading = false;
     let hasMore = true;
-    const tbody = container.querySelector('tbody');
+    let tbody = container.querySelector('tbody');
 
     function formatSize(size) {
         if (size === undefined || size === null || size === '') return '-';
@@ -181,6 +181,18 @@
         obs.observe(sentinel);
     }
 
-    document.addEventListener("DOMContentLoaded", loadNext());
+    document.addEventListener("DOMContentLoaded", loadNext);
+
+    window.loadFileListContent = function () {
+        container = document.getElementById('file-table-container');
+        if (!container) return;
+        tbody = container.querySelector('tbody');
+
+        path = container.dataset.path;
+        page = parseInt(container.dataset.page || '1', 10);
+        loading = false;
+        hasMore = true;
+        loadNext();
+    };
 })();
 </script>
