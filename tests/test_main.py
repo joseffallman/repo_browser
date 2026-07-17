@@ -55,6 +55,10 @@ def test_repo_contents(oauth2session, test_app):
     mock_oauth2.get.return_value = mock_response
     oauth2session.return_value = mock_oauth2
 
+    with test_app.session_transaction() as session:
+        session["oauth_token"] = "fake-token"
+        session["user"] = "tester"
+
     response = test_app.get("/repo/user/repo/contents/file")
     messages = get_flashed_messages()
     assert len(messages) == 0
@@ -69,3 +73,25 @@ def test_repo_contents(oauth2session, test_app):
         b'href="/repo/user/repo/contents/file/.secrets">.secrets</a>'
         not in response.data
     )
+
+
+def test_upload_modal_has_drag_and_drop_zone(oauth2session, test_app):
+    """The upload modal should expose a drag-and-drop area for selecting files."""
+
+    mock_response = Mock()
+    mock_response.json.return_value = []
+    mock_response.raise_for_status = Mock()
+
+    mock_oauth2 = Mock()
+    mock_oauth2.get.return_value = mock_response
+    oauth2session.return_value = mock_oauth2
+
+    with test_app.session_transaction() as session:
+        session["oauth_token"] = "fake-token"
+        session["user"] = "tester"
+
+    response = test_app.get("/repo/user/repo/contents/file")
+
+    assert response.status_code == 200
+    assert b'id="uploadDropzone"' in response.data
+    assert "Dra och släpp filer här".encode("utf-8") in response.data

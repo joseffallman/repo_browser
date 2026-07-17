@@ -363,6 +363,37 @@
     .input-group .input-group-text {
         padding: 10px;
     }
+
+    .upload-dropzone {
+        border: 2px dashed #d0d7de;
+        border-radius: 12px;
+        padding: 20px;
+        background-color: #f8f9fa;
+        transition: border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+        margin-bottom: 16px;
+    }
+
+    .upload-dropzone.drag-over {
+        border-color: #37a828;
+        border-width: 5px;
+        background-color: #d2f8cd;
+        opacity: 0.8;
+    }
+
+    .upload-dropzone .dropzone-hint {
+        margin-top: 10px;
+        color: #6c757d;
+        font-size: 0.95rem;
+    }
+
+    .upload-dropzone.drag-over .dropzone-hint {
+        color: #37a828;
+        font-weight: 600;
+    }
+
+    .upload-dropzone.drag-over .form-control {
+        opacity: 0.7;
+    }
 </style>
 
 <style>
@@ -536,9 +567,10 @@
                     enctype="multipart/form-data">
                     <input type="hidden" name="path" value="{{ path }}">
                     <input type="hidden" name="owner" value="{{ owner }}">
-                    <div class="mb-3">
+                    <div id="uploadDropzone" class="upload-dropzone mb-3" role="region" aria-label="Drag and drop upload area">
                         <label for="fileInput" class="form-label">Välj fil</label>
                         <input type="file" name="file" id="fileInput" class="form-control" required>
+                        <div class="dropzone-hint">Eller "Dra och släpp" filer här. Välj sedan "Ladda upp".</div>
                     </div>
                     <button type="submit" class="btn btn-primary" onclick="loadingSpinner(true)">Ladda upp</button>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Avbryt</button>
@@ -817,6 +849,43 @@
         uploadFileElement.querySelector('#folderPath').textContent = getPath(true);
         console.log(hiddenInput.value);
         uploadFileModal.show();
+    }
+
+    var uploadDropzone = document.getElementById('uploadDropzone');
+    var uploadFileInput = document.getElementById('fileInput');
+
+    if (uploadDropzone && uploadFileInput) {
+        ['dragenter', 'dragover'].forEach(function (eventName) {
+            uploadDropzone.addEventListener(eventName, function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                uploadDropzone.classList.add('drag-over');
+            });
+        });
+
+        ['dragleave', 'dragend'].forEach(function (eventName) {
+            uploadDropzone.addEventListener(eventName, function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!uploadDropzone.contains(event.relatedTarget)) {
+                    uploadDropzone.classList.remove('drag-over');
+                }
+            });
+        });
+
+        uploadDropzone.addEventListener('drop', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            uploadDropzone.classList.remove('drag-over');
+
+            if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+                var dataTransfer = new DataTransfer();
+                Array.from(event.dataTransfer.files).forEach(function (file) {
+                    dataTransfer.items.add(file);
+                });
+                uploadFileInput.files = dataTransfer.files;
+            }
+        });
     }
 
     // Öppna sökmodal från header eller avsnittsknapp (om den finns)
