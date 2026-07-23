@@ -27,8 +27,8 @@ function addProjects(items){
     const form = document.getElementById('editProject');
     const message = document.getElementById('noProjectsMessage');
     const body = select.closest('.section-card-body');
+    const existingValues = new Set(Array.from(select.options).map((option) => option.value));
 
-    // Remove initial placeholder
     if(select.options.length === 1 && select.options[0].value === '') select.options.length = 0;
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -41,11 +41,24 @@ function addProjects(items){
     if (form) form.style.display = '';
     if (message) message.style.display = 'none';
 
-    items.forEach(p => {
+    items.forEach((p) => {
+        const projectPayload = JSON.stringify({
+            name: p.name,
+            path: p.path,
+            sha: p.sha,
+            size: p.size,
+            type: p.type,
+        });
+
+        if (existingValues.has(projectPayload)) {
+            return;
+        }
+
         const opt = document.createElement('option');
-        opt.value = JSON.stringify(p);
+        opt.value = projectPayload;
         opt.textContent = p.name;
         select.appendChild(opt);
+        existingValues.add(projectPayload);
     });
 };
 </script>

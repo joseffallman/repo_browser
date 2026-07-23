@@ -75,6 +75,44 @@ def test_repo_contents(oauth2session, test_app):
     )
 
 
+def test_contents_json_uses_git_tree_and_paginates(oauth2session, test_app):
+    """The contents JSON endpoint should return tree entries with pagination metadata."""
+
+    mock_tree_response = Mock()
+    mock_tree_response.json.return_value = {
+        "tree": [
+            {"type": "blob", "path": "folder/file.txt", "size": 12, "sha": "a1"},
+            {"type": "tree", "path": "folder/subdir", "size": 0, "sha": "b2"},
+            {"type": "blob", "path": "folder/project.crd", "size": 34, "sha": "c3"},
+            {"type": "blob", "path": "folder/other.txt", "size": 21, "sha": "d4"},
+        ]
+    }
+    mock_tree_response.raise_for_status = Mock()
+
+    mock_oauth2 = Mock()
+    mock_oauth2.get.return_value = mock_tree_response
+    oauth2session.return_value = mock_oauth2
+
+    with test_app.session_transaction() as session:
+        session["oauth_token"] = "fake-token"
+        session["user"] = "tester"
+
+    response = test_app.get(
+        "/repo/user/repo/contents_json?path=folder&sha=HEAD&page=1&per_page=2"
+    )
+
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["path"] == "folder"
+    assert data["sha"] == "HEAD"
+    assert data["page"] == 1
+    assert data["per_page"] == 2
+    assert data["has_more"] is True
+    assert len(data["entries"]) == 2
+    assert data["entries"][0]["name"] == "subdir"
+    assert data["entries"][1]["name"] == "file.txt"
+
+
 def test_upload_modal_has_drag_and_drop_zone(oauth2session, test_app):
     """The upload modal should expose a drag-and-drop area for selecting files."""
 

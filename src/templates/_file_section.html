@@ -28,7 +28,7 @@
         </div>
     </div>
     <div class="section-card-body">
-        <div class="file-table-container" id="file-table-container" data-page="0" data-per-page="50" data-path="{{ path }}" data-owner="{{ owner }}" data-repo="{{ repo_name }}">
+        <div class="file-table-container" id="file-table-container" data-page="0" data-per-page="50" data-path="{{ path }}" data-owner="{{ owner }}" data-repo="{{ repo_name }}" data-sha="{{ sha }}">
             <table class="file-table">
                 <thead>
                     <tr>
@@ -55,6 +55,7 @@
     const repo = container.dataset.repo;
     let path = container.dataset.path;
     const baseUrl = "{{ url_for('repo_content', owner=owner, repo_name=repo_name) }}";
+    const sha = container.dataset.sha || 'HEAD';
     let page = parseInt(container.dataset.page || '1', 10);
     const perPage = parseInt(container.dataset.perPage || container.dataset.per_page || '50', 10) || 50;
     let loading = false;
@@ -92,21 +93,7 @@
 
         const modCell = document.createElement('td');
         modCell.className = 'modified-cell';
-
-        if (!entry.last_committer_date) {
-            modCell.textContent = "-";
-        } else {
-            const date = new Date(entry.last_committer_date);
-
-            const locale = navigator.language; // sv-SE
-
-            modCell.textContent = date.toLocaleDateString(locale);
-            modCell.title = date.toLocaleString(locale, {
-                dateStyle: "full",
-                timeStyle: "medium",
-                timeZone: "UTC"
-            });
-        }
+        modCell.textContent = '-';
 
         const sizeCell = document.createElement('td');
         sizeCell.className = 'size-cell';
@@ -132,22 +119,18 @@
         }
 
         try {
-            const resp = await fetch(`/repo/${owner}/${repo}/contents_json?path=${encodeURIComponent(path)}&page=${nextPage}&per_page=${perPage}`);
+            const resp = await fetch(`/repo/${owner}/${repo}/contents_json?path=${encodeURIComponent(path)}&sha=${encodeURIComponent(sha)}&page=${nextPage}&per_page=${perPage}`);
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             const data = await resp.json();
 
             if (data && data.entries) {
                 data.entries.forEach((entry) => appendRow(entry, entry.type === "dir"));
 
-                // Update section count if available
                 if (sectionCount && data.total !== undefined) {
                     sectionCount.textContent = `${data.total} objekt`;
                 }
 
-                // Update project if available
-                if (nextPage === 1) {
-                    addProjects(data.projects);
-                }
+                addProjects(data.entries.filter((entry) => entry.type === "file" && entry.name.toLowerCase().endsWith('.crd')));
 
                 hasMore = data.has_more;
                 page = data.page || nextPage;
@@ -187,9 +170,20 @@
         container = document.getElementById('file-table-container');
         if (!container) return;
         tbody = container.querySelector('tbody');
+        if (tbody) tbody.innerHTML = '';
+
+        const projectSelect = document.getElementById('project');
+        if (projectSelect) {
+            projectSelect.innerHTML = '<option value="">Laddar projekt…</option>';
+        }
+
+        const form = document.getElementById('editProject');
+        const message = document.getElementById('noProjectsMessage');
+        if (form) form.style.display = '';
+        if (message) message.style.display = 'none';
 
         path = container.dataset.path;
-        page = parseInt(container.dataset.page || '1', 10);
+        page = parseInt(container.dataset.page || '0', 10);
         loading = false;
         hasMore = true;
         loadNext();

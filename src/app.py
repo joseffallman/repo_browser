@@ -113,7 +113,10 @@ def logout():
 @app.route("/callback")
 def callback():
     try:
-        gitea = OAuth2Session(client_id, state=session["oauth_state"])
+        gitea = OAuth2Session(
+            client_id=client_id,
+            redirect_uri=f"{app_url}callback",
+            state=session["oauth_state"])
         token = gitea.fetch_token(
             token_url, client_secret=client_secret, authorization_response=request.url
         )
@@ -139,20 +142,23 @@ def callback():
 @app.route("/refresh")
 def refresh():
     token = session.get("oauth_token")
-    if token:
-        oauth = OAuth2Session(client_id, token=token)
-        new_token = oauth.refresh_token(
-            token_url, client_id=client_id, client_secret=client_secret
-        )
-        session["oauth_token"] = new_token
-        return "Token refreshed!"
-    return flash("You need to login first!", "warning")
+    if not isinstance(token, dict):
+        flash("You need to login first!", "warning")
+        return redirect(url_for("home"))
+
+    oauth = OAuth2Session(client_id, token=token)
+    new_token = oauth.refresh_token(
+        token_url, client_id=client_id, client_secret=client_secret
+    )
+    session["oauth_token"] = new_token
+    return "Token refreshed!"
 
 
 def is_token_expired():
     token = session.get("oauth_token")
-    if not token:
+    if not isinstance(token, dict):
         return True
+
     expires_at = token.get("expires_at")
     if not expires_at:
         return True
@@ -269,13 +275,98 @@ def admin_dashboard():
 @login_required
 def repo_content(owner, repo_name, path):
     try:
+        before_request()
+        gitea = OAuth2Session(client_id, token=session["oauth_token"])
+
+        api_url = f"{api_base_url}/repos/{owner}/{repo_name}/file-contents"
+        # Dela upp path i delar och bygg upp current_paths
         path_parts = path.split("/")
         current_paths = []
+        files = []
         temp_path = ""
+        sha = ""
         for part in path_parts:
             temp_path = temp_path + "/" + part if temp_path else part
             current_paths.append((temp_path, part))
 
+        if path:
+            try:
+                json_path = json.dumps({"files": [path]})
+                resp = gitea.get(f"{api_url}?body={json_path}")
+                resp.raise_for_status()
+                files = resp.json()
+            except HTTPError as http_err:
+                flash(
+                    f"HTTP-fel vid hämtning av repository-innehåll: {http_err}", "danger")
+                return redirect(url_for("repos"))
+            except Exception as e:
+                flash(
+                    f"Något gick fel vid hämtning av repository-innehåll: {e}", "danger")
+                return redirect(url_for("repos"))
+
+            if len(files):
+                sha = files[0].get("sha")
+
+        # # Use paginated git-tree scanning to collect only the first page of items for initial render.
+        # per_page = 50
+        # collected = []
+        # projects = []
+        # target_prefix = path.strip('/')
+        # prefix_with_slash = (target_prefix + '/') if target_prefix else ''
+        # tree_page = 0
+        # while len(collected) < per_page:
+        #     resp = gitea.get(f"{api_base_url}/repos/{owner}/{repo_name}/git/trees/HEAD?recursive=1&page={tree_page}")
+        #     resp.raise_for_status()
+        #     tree = resp.json()
+        #     for item in tree.get('tree', []):
+        #         item_path = item.get('path','')
+        #         if prefix_with_slash:
+        #             if not item_path.startswith(prefix_with_slash):
+        #                 continue
+        #             remainder = item_path[len(prefix_with_slash):]
+        #         else:
+        #             remainder = item_path
+
+        #         if '/' in remainder:
+        #             continue
+
+        #         if item.get('type') == 'blob':
+        #             collected.append({
+        #                 'type': 'file',
+        #                 'name': os.path.basename(item_path),
+        #                 'path': item_path,
+        #                 'size': item.get('size')
+        #             })
+        #             if item_path.endswith('.crd'):
+        #                 projects.append({
+        #                     'type': 'file',
+        #                     'name': os.path.basename(item_path),
+        #                     'path': item_path,
+        #                 })
+        #         elif item.get('type') == 'tree':
+        #             collected.append({
+        #                 'type': 'dir',
+        #                 'name': os.path.basename(item_path),
+        #                 'path': item_path,
+        #             })
+
+        #         if len(collected) >= per_page:
+        #             break
+
+        #     if not tree.get('truncated'):
+        #         break
+        #     tree_page += 1
+
+        # # Split into files and dirs for template
+        # dirs = [e for e in collected if e['type'] == 'dir']
+        # files = [e for e in collected if e['type'] == 'file']
+        # settingsCRS = ""
+        # projectsSettingFile = ""
+        # if len(projects):
+        #     projectsSettingFile, settingsCRS = find_settings_file(
+        #         owner, repo_name, os.path.dirname(
+        #             projects[0]["path"]), "defaultCrs"
+        #     )
 
         session["owner"] = owner  # Spara ägarnamnet i sessionen
 
@@ -285,6 +376,7 @@ def repo_content(owner, repo_name, path):
                 owner=owner,
                 repo_name=repo_name,
                 path=path,
+                sha=sha,
                 current_paths=current_paths,
                 crs_list=crs_list,
             )
@@ -294,8 +386,14 @@ def repo_content(owner, repo_name, path):
                 owner=owner,
                 repo_name=repo_name,
                 path=path,
+                sha=sha,
                 current_paths=current_paths,
+                # files=files,
+                # dirs=dirs,
+                # projects=projects,
+                # settingsCRS=settingsCRS,
                 crs_list=crs_list,
+                # settingsFilePath=projectsSettingFile,
             )
     except HTTPError as http_err:
         flash(
@@ -562,10 +660,11 @@ def get_file_content(repo_name, owner):
 @app.route("/repo/<owner>/<repo_name>/contents_json", methods=["GET"])
 @login_required
 def contents_json(owner, repo_name):
-    """Returnerar paginerat JSON-innehåll för en specifik mapp. Detta används av klienten för infinite-scroll.
-    Params: path, page, per_page
+    """Returnerar paginerat JSON-innehåll för en specifik mapp via Gitea git trees.
+    Params: path, sha, page, per_page
     """
     path = request.args.get("path", "")
+    sha = request.args.get("sha", "HEAD")
     try:
         page = int(request.args.get("page", 1))
     except ValueError:
@@ -581,26 +680,65 @@ def contents_json(owner, repo_name):
         before_request()
         gitea = OAuth2Session(client_id, token=session["oauth_token"])
 
-        resp = gitea.get(f"{api_base_url}/repos/{owner}/{repo_name}/contents/{path}")
-        resp.raise_for_status()
-        contents = resp.json()
+        tree_resp = gitea.get(
+            f"{api_base_url}/repos/{owner}/{repo_name}/git/trees/{sha}?recursive=0&page={page}&per_page={per_page}"
+        )
+        tree_resp.raise_for_status()
 
-        if page == 1:
-            projects = [item for item in contents if item.get("name"," ").endswith('.crd')]
+        payload = tree_resp.json()
+        if isinstance(payload, dict):
+            tree_items = payload.get("tree", [])
+        elif isinstance(payload, list):
+            tree_items = payload
+        else:
+            tree_items = []
 
-        total = len(contents)
-        start = (page - 1) * per_page
-        end = start + per_page
-        paged = contents[start:end]
-        has_more = end < total
+
+        total = payload.get("total_count", len(tree_items))
+        has_more = payload.get("truncated", False)
+
+        if path.endswith("/"):
+            current_path = path
+        else:
+            current_path = f"{path}/"
+        entries = []
+
+        for item in tree_items:
+            if isinstance(item, str):
+                item = {"path": item, "type": "blob", "size": 0, "sha": ""}
+
+            if not isinstance(item, dict):
+                continue
+
+            item_path = str(item.get("path", "")).strip()
+            item_type = str(item.get("type", "blob"))
+
+            if not item_path or item_type not in {"blob", "tree"}:
+                continue
+
+            if item_path.startswith("."):
+                continue
+
+            entry = {
+                "name": item_path,
+                "path": current_path + item_path,
+                "type": "dir" if item_type == "tree" else "file",
+                "size": item.get("size", 0),
+                "sha": item.get("sha", ""),
+            }
+            entries.append(entry)
+
+        entries.sort(key=lambda item: (item["type"] != "dir", item["name"].lower()))
+
 
         return jsonify({
-            "entries": paged,
+            "entries": entries,
             "total": total,
-            "projects": projects,
             "page": page,
             "per_page": per_page,
             "has_more": has_more,
+            "sha": sha,
+            "path": path,
         })
     except HTTPError as http_err:
         return jsonify({"error": f"HTTP-fel: {http_err}"}), 500
