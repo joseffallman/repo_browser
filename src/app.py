@@ -3,9 +3,14 @@ import json
 import os
 import re
 import time
+import unicodedata
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from flask import (
     Flask,
+    Response,
+    stream_with_context,
     flash,
     jsonify,
     redirect,
@@ -338,6 +343,86 @@ def repo_content(owner, repo_name, path):
         flash(
             f"Något gick fel vid hämtning av repository-innehåll: {e}", "danger")
         return redirect(url_for("repos"))
+
+@app.route("/repo/<owner>/<repo_name>/download-folder", methods=["GET"])
+@login_required
+def download_folder(owner, repo_name):
+
+    path = request.args.get("path", "")
+    filename = create_archive_filename(path)
+
+    before_request()
+    gitea = OAuth2Session(client_id, token=session["oauth_token"])
+
+    try:
+        resp = gitea.get(
+            f"{api_base_url}/repos/{owner}/{repo_name}/archive/main.zip",
+            params={"path": path},
+            stream=True
+        )
+        resp.raise_for_status()
+
+
+    except HTTPError as http_err:
+        flash(f"HTTP-fel vid försök att ladda ned fil: {http_err}", "danger")
+        return redirect(
+            url_for("repo_content", owner=owner,
+                    repo_name=repo_name, path=path)
+        )
+    except Exception as e:
+        flash(f"Fel inträffade vid försök att ladda ned fil: {e}", "danger")
+        return redirect(
+            url_for("repo_content", owner=owner,
+                    repo_name=repo_name, path=path)
+        )
+
+
+    #return jsonify({"archive_url": download_link})
+    return Response(
+        stream_with_context(
+            resp.iter_content(chunk_size=8192)
+        ),
+        content_type=resp.headers.get(
+            "Content-Type",
+            "application/octet-stream"
+        ),
+        headers={
+            "Content-Disposition":
+                f'attachment; filename="{filename}"'
+        }
+    )
+
+def create_archive_filename(path):
+    # Ta sista delen av sökvägen
+    name = path.rstrip("/").split("/")[-1]
+
+    # Ersätt åäö och byt mellanslag mot _
+    replacements = str.maketrans({
+    "å": "a",
+    "ä": "a",
+    "ö": "o",
+    "Å": "A",
+    "Ä": "A",
+    "Ö": "O",
+    " ": "_",
+    })
+
+    name = name.translate(replacements)
+
+    # Ta bort allt utom bokstäver och siffror
+    name = re.sub(r"[^a-zA-Z0-9_]", "", name)
+
+    # Fallback om namnet blev tomt
+    if not name:
+        name = "archive"
+
+    # Max 13 tecken
+    name = name[:13]
+
+    # Lägg till tid
+    timestamp = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%H%M%S")
+
+    return f"{name}_{timestamp}.zip"
 
 
 @app.route("/repo/<repo_name>/create_folder", methods=["POST"])

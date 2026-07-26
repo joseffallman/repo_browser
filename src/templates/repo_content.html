@@ -824,6 +824,17 @@
     }
 </script>
 <script>
+    // Hantera nedladdning av mapp
+    document.getElementById("downloadFolderBtn").onclick = function () {
+
+        const path = getPath();
+        const url =
+            `{{ url_for('download_folder', owner=owner, repo_name=repo_name) }}`
+            + `?path=${encodeURIComponent(path)}`;
+
+        window.location.href = url;
+    };
+
     // Öppna modalen för att skapa mapp
     document.getElementById('openCreateModal').onclick = function () {
 
