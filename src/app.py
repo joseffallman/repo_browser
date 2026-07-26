@@ -34,6 +34,7 @@ from crs_systems import crs_list
 from db import db
 from fastighet.routes import fastighetsindelning_bp, limiter
 from hojd.routes import hojd_bp
+
 from gitea import (
     _prepare_content,
     fetch_file_content,
@@ -307,67 +308,6 @@ def repo_content(owner, repo_name, path):
             if len(files):
                 sha = files[0].get("sha")
 
-        # # Use paginated git-tree scanning to collect only the first page of items for initial render.
-        # per_page = 50
-        # collected = []
-        # projects = []
-        # target_prefix = path.strip('/')
-        # prefix_with_slash = (target_prefix + '/') if target_prefix else ''
-        # tree_page = 0
-        # while len(collected) < per_page:
-        #     resp = gitea.get(f"{api_base_url}/repos/{owner}/{repo_name}/git/trees/HEAD?recursive=1&page={tree_page}")
-        #     resp.raise_for_status()
-        #     tree = resp.json()
-        #     for item in tree.get('tree', []):
-        #         item_path = item.get('path','')
-        #         if prefix_with_slash:
-        #             if not item_path.startswith(prefix_with_slash):
-        #                 continue
-        #             remainder = item_path[len(prefix_with_slash):]
-        #         else:
-        #             remainder = item_path
-
-        #         if '/' in remainder:
-        #             continue
-
-        #         if item.get('type') == 'blob':
-        #             collected.append({
-        #                 'type': 'file',
-        #                 'name': os.path.basename(item_path),
-        #                 'path': item_path,
-        #                 'size': item.get('size')
-        #             })
-        #             if item_path.endswith('.crd'):
-        #                 projects.append({
-        #                     'type': 'file',
-        #                     'name': os.path.basename(item_path),
-        #                     'path': item_path,
-        #                 })
-        #         elif item.get('type') == 'tree':
-        #             collected.append({
-        #                 'type': 'dir',
-        #                 'name': os.path.basename(item_path),
-        #                 'path': item_path,
-        #             })
-
-        #         if len(collected) >= per_page:
-        #             break
-
-        #     if not tree.get('truncated'):
-        #         break
-        #     tree_page += 1
-
-        # # Split into files and dirs for template
-        # dirs = [e for e in collected if e['type'] == 'dir']
-        # files = [e for e in collected if e['type'] == 'file']
-        # settingsCRS = ""
-        # projectsSettingFile = ""
-        # if len(projects):
-        #     projectsSettingFile, settingsCRS = find_settings_file(
-        #         owner, repo_name, os.path.dirname(
-        #             projects[0]["path"]), "defaultCrs"
-        #     )
-
         session["owner"] = owner  # Spara ägarnamnet i sessionen
 
         if request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -388,12 +328,7 @@ def repo_content(owner, repo_name, path):
                 path=path,
                 sha=sha,
                 current_paths=current_paths,
-                # files=files,
-                # dirs=dirs,
-                # projects=projects,
-                # settingsCRS=settingsCRS,
                 crs_list=crs_list,
-                # settingsFilePath=projectsSettingFile,
             )
     except HTTPError as http_err:
         flash(
@@ -618,7 +553,7 @@ def check_file_exists(owner, repo_name):
 def get_file_content(repo_name, owner):
     path = request.args.get("path", "")
     editProject = request.args.get("editProject", "")
-    editProject = True if editProject.lower() == "true" else False
+    editProject = editProject.lower() == "true"
     if not path:
         return jsonify({"error": "Ingen fil angiven."}), 400
 
@@ -1042,9 +977,9 @@ def running_actions(owner, repo_name):
         before_request()
         gitea = OAuth2Session(client_id, token=session["oauth_token"])
 
-        # Be Gitea endast returnera pågående workflows
+        # Be Gitea endast returnera de 5 senaste workflows
         resp = gitea.get(
-            f"{api_base_url}/repos/{owner}/{repo_name}/actions/tasks",
+            f"{api_base_url}/repos/{owner}/{repo_name}/actions/runs",
             params={"page": 1, "limit": 5},
         )
         resp.raise_for_status()
@@ -1055,7 +990,8 @@ def running_actions(owner, repo_name):
                 "id": run["id"],
                 "name": run.get("display_title"),
                 "status": run.get("status"),
-                "created_at": run.get("created_at")
+                # "created_at": run.get("created_at")
+                "created_at": run.get("started_at")
             }
             for run in runs
             if run.get("status") in ["running", "in_progress", "queued"]
