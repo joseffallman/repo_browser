@@ -20,7 +20,9 @@ class Gitea(OAuth2Session):
         super().__init__(client_id=client_id, token=token)
 
 
-def fetch_file_content(gitea: OAuth2Session, owner, repo_name, path):
+def fetch_file_content(
+    gitea: OAuth2Session, owner, repo_name, path
+) -> tuple[str, bytes]:
     """
     Hämtar och avkodar innehållet i en fil från Gitea API.
 
@@ -31,7 +33,6 @@ def fetch_file_content(gitea: OAuth2Session, owner, repo_name, path):
     :raises HTTPError: Om det uppstår fel vid API-anropet
     """
     try:
-
         # Gör GET-förfrågan till Gitea API för att hämta filen
         response = gitea.get(
             f"{api_base_url}/repos/{owner}/{repo_name}/contents/{path}"
@@ -40,13 +41,14 @@ def fetch_file_content(gitea: OAuth2Session, owner, repo_name, path):
 
         # Hämta och avkoda filens innehåll
         file_data = response.json()
+        file_commit_sha = file_data.get("last_commit_sha", "")
         file_content = base64.b64decode(file_data["content"])
-        return file_content
+        return file_commit_sha, file_content
 
     except HTTPError as http_err:
         # Om det uppstår ett HTTP-fel, kan vi logga eller hantera det
         # Returnera en tom sträng även om filen inte finns.
-        return b""
+        return "", b""
         raise http_err
     except Exception as e:
         # Andra potentiella fel, t.ex. avkodningsfel
@@ -147,3 +149,93 @@ def append_file(newContent, fromRw5Content, projCRS: str, toCRDfile, toRw5file) 
             "content": _prepare_content(toRw5file["path"], toRw5Content),
         },
     ]
+
+
+def fetch_artifacts(gitea: OAuth2Session, owner, repo_name, path) -> list:
+    """
+    Hämtar artifacts om det finns några som tillhör senaste commiten för denna fil från Gitea API.
+
+    :param owner: Ägaren av repot (repository)
+    :param repo_name: Namnet på repot
+    :param sha: SHA för den senaste commiten
+    :raises HTTPError: Om det uppstår fel vid API-anropet
+    """
+    artifacts = []
+    try:
+        # Gör GET-förfrågan till Gitea API för att hämta commits för filen.
+        response = gitea.get(
+            f"{api_base_url}/repos/{owner}/{repo_name}/commits",
+            params={
+                "path": path,
+                "stat": False,
+                "verification": False,
+                "files": False,
+            },
+        )
+        response.raise_for_status()
+        commits_data = response.json()
+
+        # loop over the 5 latest commits and fetch artifacts for each commit
+        for commit in commits_data[:5]:
+            commit_sha = commit.get("sha", None)
+            if commit_sha is None:
+                continue
+
+            artifacts_id = read_commit_status(gitea, owner, repo_name, commit_sha)
+
+            for id in artifacts_id:
+                # Gör GET-förfrågan till Gitea API för att hämta artifact information.
+                response = gitea.get(
+                    f"{api_base_url}/repos/{owner}/{repo_name}/actions/artifacts/{id}"
+                )
+                response.raise_for_status()
+                if response.status_code != 200:
+                    continue
+
+                artifact_info = response.json()
+                artifacts.append(artifact_info)
+
+        return artifacts
+
+    except HTTPError as http_err:
+        # Om det uppstår ett HTTP-fel, kan vi logga eller hantera det
+        # Returnera en tom sträng även om filen inte finns.
+        return []
+        raise http_err
+    except Exception as e:
+        # Andra potentiella fel, t.ex. avkodningsfel
+        raise e
+
+
+def read_commit_status(gitea, owner, repo_name, commit_sha) -> list:
+    """Read commit statuses and extract artifacts IDs from the description."""
+
+    # Make a GET request for commit statuses.
+    response = gitea.get(
+        f"{api_base_url}/repos/{owner}/{repo_name}/statuses/{commit_sha}"
+    )
+    response.raise_for_status()
+    if response.status_code != 200:
+        return []
+    commit_statuses = response.json()
+
+    artifacts_id = []
+    for commit_status in commit_statuses:
+        if commit_status.get("context") != "Artifacts":
+            continue
+
+        target_url = commit_status.get("target_url", "")
+        desc = commit_status.get("description", "").lower()
+        if not target_url and not desc:
+            continue
+
+        id = desc.split("id:")[-1].strip() if "id:" in desc else None
+        try:
+            id = int(id)
+        except ValueError:
+            continue
+
+        if id not in artifacts_id:
+            artifacts_id.append(id)
+
+    return artifacts_id

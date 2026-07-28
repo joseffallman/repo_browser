@@ -1,0 +1,64 @@
+<!-- Project Section Component (client-populated) -->
+<div class="section-card" id="project_card">
+    <div class="section-card-header d-flex align-items-center gap-2">
+        <i class="bi bi-folder2-open fs-4"></i>
+        <h5 class="mb-0">Projekt</h5>
+    </div>
+    <div class="section-card-body">
+        <p id="noProjectsMessage" class="text-muted small mb-0" style="display:none;">
+            Det finns inget projekt i den här mappen.
+        </p>
+        <form action="{{ url_for('export_projekt', owner=owner, repo_name=repo_name, path=path) }}" method="post"
+            id="editProject">
+            <label for="project" class="form-label">Välj projekt:</label>
+            <select name="project" id="project" class="form-select form-select-lg mb-3 w-100">
+                <option value=''>Laddar projekt…</option>
+            </select>
+            <div class="d-grid">
+                <button type="button" id="openEditProject" class="btn btn-primary">Redigera projekt</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function addProjects(items){
+    const select = document.getElementById('project');
+    const form = document.getElementById('editProject');
+    const message = document.getElementById('noProjectsMessage');
+    const body = select.closest('.section-card-body');
+    const existingValues = new Set(Array.from(select.options).map((option) => option.value));
+
+    if(select.options.length === 1 && select.options[0].value === '') select.options.length = 0;
+
+    if (!Array.isArray(items) || items.length === 0) {
+        if (form) form.style.display = 'none';
+        if (message) message.style.display = 'block';
+        return;
+    }
+
+    if (body) body.style.display = '';
+    if (form) form.style.display = '';
+    if (message) message.style.display = 'none';
+
+    items.forEach((p) => {
+        const projectPayload = JSON.stringify({
+            name: p.name,
+            path: p.path,
+            sha: p.sha,
+            size: p.size,
+            type: p.type,
+        });
+
+        if (existingValues.has(projectPayload)) {
+            return;
+        }
+
+        const opt = document.createElement('option');
+        opt.value = projectPayload;
+        opt.textContent = p.name;
+        select.appendChild(opt);
+        existingValues.add(projectPayload);
+    });
+};
+</script>

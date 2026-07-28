@@ -3,9 +3,14 @@ import json
 import os
 import re
 import time
+import unicodedata
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from flask import (
     Flask,
+    Response,
+    stream_with_context,
     flash,
     jsonify,
     redirect,
@@ -34,8 +39,10 @@ from crs_systems import crs_list
 from db import db
 from fastighet.routes import fastighetsindelning_bp, limiter
 from hojd.routes import hojd_bp
+
 from gitea import (
     _prepare_content,
+    fetch_artifacts,
     fetch_file_content,
 )
 from rw5_reader import read_rw5_data
@@ -49,23 +56,26 @@ app.register_blueprint(fastighetsindelning_bp, url_prefix="/fastighet")
 app.register_blueprint(hojd_bp, url_prefix="/hojd")
 limiter.init_app(app)
 
+
 def sanitize_folder_name(name):
     if not name:
         return None
     name = name.strip()
-    name = re.sub(r'[\/\\<>:|"|?*]', '', name)
+    name = re.sub(r'[\/\\<>:|"|?*]', "", name)
     if not name:
         return None
     return name
 
+
 # Konfigurera SQLite som databas
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:////app/data/app.db'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:////app/data/app.db"
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db.init_app(app)
 with app.app_context():
     # Skapa databasen och tabellerna om de inte redan finns
     from db import TaskTracker  # noqa: F401
+
     db.create_all()
 migrate = Migrate(app, db)
 
@@ -91,8 +101,7 @@ def login():
             redirect_uri=f"{app_url}callback",
             scope="repository",
         )
-        authorization_url, state = gitea.authorization_url(
-            authorization_base_url)
+        authorization_url, state = gitea.authorization_url(authorization_base_url)
 
         # Spara state i sessionen så vi kan verifiera efter callback
         session["oauth_state"] = state
@@ -113,7 +122,11 @@ def logout():
 @app.route("/callback")
 def callback():
     try:
-        gitea = OAuth2Session(client_id, state=session["oauth_state"])
+        gitea = OAuth2Session(
+            client_id=client_id,
+            redirect_uri=f"{app_url}callback",
+            state=session["oauth_state"],
+        )
         token = gitea.fetch_token(
             token_url, client_secret=client_secret, authorization_response=request.url
         )
@@ -139,20 +152,23 @@ def callback():
 @app.route("/refresh")
 def refresh():
     token = session.get("oauth_token")
-    if token:
-        oauth = OAuth2Session(client_id, token=token)
-        new_token = oauth.refresh_token(
-            token_url, client_id=client_id, client_secret=client_secret
-        )
-        session["oauth_token"] = new_token
-        return "Token refreshed!"
-    return flash("You need to login first!", "warning")
+    if not isinstance(token, dict):
+        flash("You need to login first!", "warning")
+        return redirect(url_for("home"))
+
+    oauth = OAuth2Session(client_id, token=token)
+    new_token = oauth.refresh_token(
+        token_url, client_id=client_id, client_secret=client_secret
+    )
+    session["oauth_token"] = new_token
+    return "Token refreshed!"
 
 
 def is_token_expired():
     token = session.get("oauth_token")
-    if not token:
+    if not isinstance(token, dict):
         return True
+
     expires_at = token.get("expires_at")
     if not expires_at:
         return True
@@ -238,7 +254,7 @@ def admin_dashboard():
                     "commit_date": commit["Timestamp"],
                 }
                 user_commits.append(commit_data)
-                user_name = f"{commit["AuthorName"]} ({username})"
+                user_name = f"{commit['AuthorName']} ({username})"
                 user_url = f"{activity['act_user']['html_url']}"
                 user_lastlogin = f"{activity['act_user']['last_login']}"
 
@@ -272,46 +288,37 @@ def repo_content(owner, repo_name, path):
         before_request()
         gitea = OAuth2Session(client_id, token=session["oauth_token"])
 
-        api_url = f"{api_base_url}/repos/{owner}/{repo_name}/contents/{path}"
+        api_url = f"{api_base_url}/repos/{owner}/{repo_name}/file-contents"
         # Dela upp path i delar och bygg upp current_paths
         path_parts = path.split("/")
         current_paths = []
+        files = []
         temp_path = ""
+        sha = ""
         for part in path_parts:
             temp_path = temp_path + "/" + part if temp_path else part
             current_paths.append((temp_path, part))
 
-        response = gitea.get(api_url)
-        response.raise_for_status()
-        contents = response.json()
-        files = [
-            item
-            for item in contents
-            if item["type"] == "file" and not item["name"].startswith(".")
-        ]
-        dirs = [
-            item
-            for item in contents
-            if item["type"] == "dir" and not item["name"].startswith(".")
-        ]
-        projects = [item for item in contents if item["name"].endswith(".crd")]
-        settingsCRS = ""
-        settingsFilePath = ""
-        if len(projects):
-            settingsCRS = find_settings_file(
-                owner, repo_name, os.path.dirname(
-                    projects[0]["path"]), "defaultCrs"
-            )
-            projectsSettingFile = next(
-                (
-                    item
-                    for item in contents
-                    if item["type"] == "file" and item["name"].lower() == "settings.ini"
-                ),
-                None,
-            )
-            if projectsSettingFile:
-                settingsFilePath = projectsSettingFile["path"]
+        if path:
+            try:
+                json_path = json.dumps({"files": [path]})
+                resp = gitea.get(f"{api_url}?body={json_path}")
+                resp.raise_for_status()
+                files = resp.json()
+            except HTTPError as http_err:
+                flash(
+                    f"HTTP-fel vid hämtning av repository-innehåll: {http_err}",
+                    "danger",
+                )
+                return redirect(url_for("repos"))
+            except Exception as e:
+                flash(
+                    f"Något gick fel vid hämtning av repository-innehåll: {e}", "danger"
+                )
+                return redirect(url_for("repos"))
+
+            if len(files):
+                sha = files[0].get("sha")
 
         session["owner"] = owner  # Spara ägarnamnet i sessionen
 
@@ -321,13 +328,9 @@ def repo_content(owner, repo_name, path):
                 owner=owner,
                 repo_name=repo_name,
                 path=path,
+                sha=sha,
                 current_paths=current_paths,
-                files=files,
-                dirs=dirs,
-                projects=projects,
-                settingsCRS=settingsCRS,
                 crs_list=crs_list,
-                settingsFilePath=settingsFilePath,
             )
         else:
             return render_template(
@@ -335,22 +338,121 @@ def repo_content(owner, repo_name, path):
                 owner=owner,
                 repo_name=repo_name,
                 path=path,
+                sha=sha,
                 current_paths=current_paths,
-                files=files,
-                dirs=dirs,
-                projects=projects,
-                settingsCRS=settingsCRS,
                 crs_list=crs_list,
-                settingsFilePath=settingsFilePath,
             )
     except HTTPError as http_err:
-        flash(
-            f"HTTP-fel vid hämtning av repository-innehåll: {http_err}", "danger")
+        flash(f"HTTP-fel vid hämtning av repository-innehåll: {http_err}", "danger")
         return redirect(url_for("repos"))
     except Exception as e:
-        flash(
-            f"Något gick fel vid hämtning av repository-innehåll: {e}", "danger")
+        flash(f"Något gick fel vid hämtning av repository-innehåll: {e}", "danger")
         return redirect(url_for("repos"))
+
+
+@app.route("/repo/<owner>/<repo_name>/download-folder", methods=["GET"])
+@login_required
+def download_folder(owner, repo_name):
+
+    path = request.args.get("path", "")
+    filename = create_archive_filename(path)
+
+    before_request()
+    gitea = OAuth2Session(client_id, token=session["oauth_token"])
+
+    try:
+        resp = gitea.get(
+            f"{api_base_url}/repos/{owner}/{repo_name}/archive/main.zip",
+            params={"path": path},
+            stream=True,
+        )
+        resp.raise_for_status()
+
+    except HTTPError as http_err:
+        flash(f"HTTP-fel vid försök att ladda ned fil: {http_err}", "danger")
+        return redirect(
+            url_for("repo_content", owner=owner, repo_name=repo_name, path=path)
+        )
+    except Exception as e:
+        flash(f"Fel inträffade vid försök att ladda ned fil: {e}", "danger")
+        return redirect(
+            url_for("repo_content", owner=owner, repo_name=repo_name, path=path)
+        )
+
+    # return jsonify({"archive_url": download_link})
+    return Response(
+        stream_with_context(resp.iter_content(chunk_size=8192)),
+        content_type=resp.headers.get("Content-Type", "application/octet-stream"),
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+def create_archive_filename(path):
+    # Ta sista delen av sökvägen
+    name = path.rstrip("/").split("/")[-1]
+
+    # Ersätt åäö och byt mellanslag mot _
+    replacements = str.maketrans(
+        {
+            "å": "a",
+            "ä": "a",
+            "ö": "o",
+            "Å": "A",
+            "Ä": "A",
+            "Ö": "O",
+            " ": "_",
+        }
+    )
+
+    name = name.translate(replacements)
+
+    # Ta bort allt utom bokstäver och siffror
+    name = re.sub(r"[^a-zA-Z0-9_]", "", name)
+
+    # Fallback om namnet blev tomt
+    if not name:
+        name = "archive"
+
+    # Max 13 tecken
+    name = name[:13]
+
+    # Lägg till tid
+    timestamp = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%H%M%S")
+
+    return f"{name}_{timestamp}.zip"
+
+
+@app.route("/repo/<owner>/<repo_name>/download-artifacts", methods=["GET"])
+@login_required
+def download_artifacts(owner, repo_name):
+
+    artifact_id = request.args.get("artifact_id", "")
+    artifact_name = request.args.get("artifact_name", "export")
+    filename = artifact_name + ".zip"
+
+    before_request()
+    gitea = OAuth2Session(client_id, token=session["oauth_token"])
+
+    try:
+        resp = gitea.get(
+            f"{api_base_url}/repos/{owner}/{repo_name}/actions/artifacts/{artifact_id}/zip",
+            stream=True,
+        )
+        resp.raise_for_status()
+
+    except HTTPError as http_err:
+        flash(f"HTTP-fel vid försök att ladda ned fil: {http_err}", "danger")
+        return redirect(url_for("repos"))
+    except Exception as e:
+        flash(f"Fel inträffade vid försök att ladda ned fil: {e}", "danger")
+        return redirect(url_for("repos"))
+
+    # return jsonify({"archive_url": download_link})
+    return Response(
+        stream_with_context(resp.iter_content(chunk_size=8192)),
+        content_type=resp.headers.get("Content-Type", "application/octet-stream"),
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.route("/repo/<repo_name>/create_folder", methods=["POST"])
@@ -364,8 +466,7 @@ def create_folder(repo_name):
     if not folder_name:
         flash("Ogiltigt mappnamn.", "warning")
         return redirect(
-            url_for("repo_content", owner=owner,
-                    repo_name=repo_name, path=path)
+            url_for("repo_content", owner=owner, repo_name=repo_name, path=path)
         )
 
     full_path = f"{path}/{folder_name}".lstrip("/")
@@ -394,8 +495,7 @@ def create_folder(repo_name):
         flash(f"Något gick fel vid skapande av mapp: {e}", "danger")
 
     return redirect(
-        url_for("repo_content", owner=owner,
-                repo_name=repo_name, path=full_path)
+        url_for("repo_content", owner=owner, repo_name=repo_name, path=full_path)
     )
 
 
@@ -410,8 +510,7 @@ def upload_file(repo_name):
     if not uploaded_file:
         flash("Ingen fil vald.", "warning")
         return redirect(
-            url_for("repo_content", owner=owner,
-                    repo_name=repo_name, path=path)
+            url_for("repo_content", owner=owner, repo_name=repo_name, path=path)
         )
 
     file_content = uploaded_file.read()  # Läser filens innehåll
@@ -433,8 +532,7 @@ def upload_file(repo_name):
                 "En fil med detta namn finns redan på den angivna platsen.", "warning"
             )
             return redirect(
-                url_for("repo_content", owner=owner,
-                        repo_name=repo_name, path=path)
+                url_for("repo_content", owner=owner, repo_name=repo_name, path=path)
             )
 
         encoded_content = base64.b64encode(file_content).decode("utf-8")
@@ -487,24 +585,32 @@ def fetch_file_info(owner, repo_name, path):
         raise e
 
 
-def find_settings_file(owner, repo_name, path, setting, max_levels=3):
-    """Letar efter settings.ini filen i denna mapp eller tre våningar upp."""
+def find_settings_file(
+    owner, repo_name, path, setting, max_levels=3
+) -> tuple[str, str]:
+    """Letar efter settings.ini filen i denna mapp eller tre våningar upp.
+    Returnerar tuple med settings.ini path och defaultCrs värde, annars tom sträng."""
     try:
         before_request()
         gitea = OAuth2Session(client_id, token=session["oauth_token"])
         current_path = path
+        projectsSettings_path = ""
         for _ in range(max_levels):
             settings_path = os.path.join(current_path, "settings.ini")
             # Kontrollera om filen existerar
             response = gitea.get(
                 f"{api_base_url}/repos/{owner}/{repo_name}/contents/{settings_path}"
             )
+
+            if response.status_code == 200 and current_path == path:
+                projectsSettings_path = settings_path
+
             crs = check_crs_in_settings(response, setting)
             if crs is not None:
-                return crs.rstrip("\\n")
+                return projectsSettings_path, crs.rstrip("\\n")
             # Gå en nivå upp
             current_path = os.path.dirname(current_path)
-        return ""
+        return projectsSettings_path, ""
 
     except HTTPError as http_err:
         raise http_err
@@ -560,7 +666,9 @@ def check_file_exists(owner, repo_name):
 def get_file_content(repo_name, owner):
     path = request.args.get("path", "")
     editProject = request.args.get("editProject", "")
-    editProject = True if editProject.lower() == "true" else False
+    editProject = editProject.lower() == "true"
+    sha = ""
+    artifacts = []
     if not path:
         return jsonify({"error": "Ingen fil angiven."}), 400
 
@@ -568,7 +676,7 @@ def get_file_content(repo_name, owner):
         before_request()
         gitea = OAuth2Session(client_id, token=session["oauth_token"])
         # Hämta innehållet för den begärda filen
-        file_content = fetch_file_content(gitea, owner, repo_name, path)
+        _, file_content = fetch_file_content(gitea, owner, repo_name, path)
 
         # Kontrollera om filen är en CRD-fil
         if editProject or path.endswith(".crd"):
@@ -577,18 +685,124 @@ def get_file_content(repo_name, owner):
 
             # Hämta .rw5-filens innehåll
             rw5_path = path.replace(".crd", ".rw5")
-            rw5_content = fetch_file_content(gitea, owner, repo_name, rw5_path)
+            _, rw5_content = fetch_file_content(gitea, owner, repo_name, rw5_path)
 
             # Bearbeta innehållet i .rw5-filen
-            rw5_result = read_rw5_data(
-                rw5_content.decode("utf-8", errors="ignore"))
+            rw5_result = read_rw5_data(rw5_content.decode("utf-8", errors="ignore"))
+
+            # Hämtar inställningar från settings.ini filen
+            proj_settings_path, settingsCRS = find_settings_file(
+                owner, repo_name, os.path.dirname(path), "defaultCrs"
+            )
+
+            # Hämta artifacts om det finns några
+            artifacts = fetch_artifacts(gitea, owner, repo_name, rw5_path)
 
             # Returnera båda resultaten
-            return jsonify({"content": file_content_json, "info": rw5_result})
+            return jsonify(
+                {
+                    "content": file_content_json,
+                    "info": rw5_result,
+                    "settings": {
+                        "proj_settings_path": proj_settings_path,
+                        "settingsCRS": settingsCRS,
+                    },
+                    "artifacts": artifacts,
+                }
+            )
         else:
             # För icke-CRD-filer, returnera innehållet som text
             file_content = file_content.decode("utf-8", errors="ignore")
             return jsonify({"content": file_content})
+    except HTTPError as http_err:
+        return jsonify({"error": f"HTTP-fel: {http_err}"}), 500
+    except Exception as e:
+        return jsonify({"error": f"Fel: {e}"}), 500
+
+
+@app.route("/repo/<owner>/<repo_name>/contents_json", methods=["GET"])
+@login_required
+def contents_json(owner, repo_name):
+    """Returnerar paginerat JSON-innehåll för en specifik mapp via Gitea git trees.
+    Params: path, sha, page, per_page
+    """
+    path = request.args.get("path", "")
+    sha = request.args.get("sha", "HEAD")
+    try:
+        page = int(request.args.get("page", 1))
+    except ValueError:
+        page = 1
+    try:
+        per_page = int(request.args.get("per_page", 50))
+    except ValueError:
+        per_page = 50
+
+    per_page = max(1, min(per_page, 500))
+
+    try:
+        before_request()
+        gitea = OAuth2Session(client_id, token=session["oauth_token"])
+
+        tree_resp = gitea.get(
+            f"{api_base_url}/repos/{owner}/{repo_name}/git/trees/{sha}?recursive=0&page={page}&per_page={per_page}"
+        )
+        tree_resp.raise_for_status()
+
+        payload = tree_resp.json()
+        if isinstance(payload, dict):
+            tree_items = payload.get("tree", [])
+        elif isinstance(payload, list):
+            tree_items = payload
+        else:
+            tree_items = []
+
+        total = payload.get("total_count", len(tree_items))
+        has_more = payload.get("truncated", False)
+
+        if path.endswith("/"):
+            current_path = path
+        else:
+            current_path = f"{path}/"
+        entries = []
+
+        for item in tree_items:
+            if isinstance(item, str):
+                item = {"path": item, "type": "blob", "size": 0, "sha": ""}
+
+            if not isinstance(item, dict):
+                continue
+
+            item_path = str(item.get("path", "")).strip()
+            item_type = str(item.get("type", "blob"))
+
+            if not item_path or item_type not in {"blob", "tree"}:
+                continue
+
+            if item_path.startswith("."):
+                continue
+
+            entry = {
+                "name": item_path,
+                "path": current_path + item_path,
+                "type": "dir" if item_type == "tree" else "file",
+                "size": item.get("size", 0),
+                "sha": item.get("sha", ""),
+            }
+            entries.append(entry)
+
+        entries.sort(key=lambda item: (item["type"] != "dir", item["name"].lower()))
+
+        return jsonify(
+            {
+                "entries": entries,
+                "total": total,
+                "page": page,
+                "per_page": per_page,
+                "has_more": has_more,
+                "sha": sha,
+                "path": path,
+            }
+        )
     except HTTPError as http_err:
         return jsonify({"error": f"HTTP-fel: {http_err}"}), 500
     except Exception as e:
@@ -608,8 +822,7 @@ def edit_file(repo_name):
     if not path or not action:
         flash("Felaktiga parametrar, avbryter.", "warning")
         return redirect(
-            url_for("repo_content", owner=owner,
-                    repo_name=repo_name, path=path)
+            url_for("repo_content", owner=owner, repo_name=repo_name, path=path)
         )
 
     refresh()
@@ -622,7 +835,7 @@ def edit_file(repo_name):
             newContent,
             action,
             projCRS,
-            session["oauth_token"]
+            session["oauth_token"],
         ]
     )
     return jsonify({"task_id": task.id}), 202
@@ -640,9 +853,7 @@ def export_projekt(repo_name, owner, path):
     if not project or not exportCRS:
         flash("Felaktiga parametrar, avbryter", "warning")
         return redirect(
-            url_for(
-                "repo_content", owner=owner, repo_name=repo_name, path=path
-            )
+            url_for("repo_content", owner=owner, repo_name=repo_name, path=path)
         )
 
     project = json.loads(project)
@@ -652,8 +863,7 @@ def export_projekt(repo_name, owner, path):
     # Extrahera mappens sökväg
     directory_path = os.path.dirname(path)
     crs_name = next(
-        (crs["name"]
-         for crs in crs_list if crs["code"].lower() == exportCRS.lower()),
+        (crs["name"] for crs in crs_list if crs["code"].lower() == exportCRS.lower()),
         "",
     )
     commitMsg = f"Export av {projName} i {crs_name}."
@@ -721,18 +931,18 @@ def export_projekt(repo_name, owner, path):
     # Ta bort settings filen efter export om den skapades av exporten
     deleteSettingsfiles = []
     for item in settingsFileCommit:
-         if item.get("operation") == "create":
-             deleteSettingsfiles.append(
+        if item.get("operation") == "create":
+            deleteSettingsfiles.append(
                 {
                     "operation": "delete",
                     "path": item["path"],
                 }
-             )
+            )
 
     delete_data = {
         "branch": "main",
-        "message": "Radera settings fil efter export.",
-        "files": deleteSettingsfiles
+        "message": "Radera settings fil efter export. [skip ci]",
+        "files": deleteSettingsfiles,
     }
 
     if deleteSettingsfiles:
@@ -745,7 +955,10 @@ def export_projekt(repo_name, owner, path):
             flash(f"Något gick fel: {str(e)}", "danger")
             return redirect(
                 url_for(
-                    "repo_content", owner=owner, repo_name=repo_name, path=directory_path
+                    "repo_content",
+                    owner=owner,
+                    repo_name=repo_name,
+                    path=directory_path,
                 )
             )
 
@@ -891,9 +1104,9 @@ def running_actions(owner, repo_name):
         before_request()
         gitea = OAuth2Session(client_id, token=session["oauth_token"])
 
-        # Be Gitea endast returnera pågående workflows
+        # Be Gitea endast returnera de 5 senaste workflows
         resp = gitea.get(
-            f"{api_base_url}/repos/{owner}/{repo_name}/actions/tasks",
+            f"{api_base_url}/repos/{owner}/{repo_name}/actions/runs",
             params={"page": 1, "limit": 5},
         )
         resp.raise_for_status()
@@ -904,7 +1117,8 @@ def running_actions(owner, repo_name):
                 "id": run["id"],
                 "name": run.get("display_title"),
                 "status": run.get("status"),
-                "created_at": run.get("created_at")
+                # "created_at": run.get("created_at")
+                "created_at": run.get("started_at"),
             }
             for run in runs
             if run.get("status") in ["running", "in_progress", "queued"]

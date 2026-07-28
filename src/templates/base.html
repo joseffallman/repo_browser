@@ -24,6 +24,76 @@
             color: white;
         }
 
+        .custom-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 15px;
+            border-bottom: 1px solid #ddd;
+            border-radius: 8px 8px 0 0;
+        }
+
+        .custom-header.header-center {
+            justify-content: center;
+        }
+
+        .custom-header .header-title {
+            flex: 1;
+            min-width: 0;
+            text-align: left;
+        }
+
+        .custom-header.header-center .header-title {
+            text-align: center;
+        }
+
+        .custom-header h3 {
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .header-user-menu .btn {
+            background: transparent;
+            border: none;
+            color: white;
+            padding: 0.25rem 0.5rem;
+        }
+
+        .header-user-menu .btn:focus,
+        .header-user-menu .btn:active {
+            box-shadow: none;
+            outline: none;
+        }
+
+        .repo-title-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.9);
+            flex-shrink: 0;
+        }
+
+        .logout-label {
+            display: inline;
+        }
+
+        @media (max-width: 800px) {
+            .logout-label {
+                display: none;
+            }
+
+            .repo-title-icon {
+                width: 32px;
+                height: 32px;
+            }
+        }
+
         /* Standardutseende för större skärmar */
         .custom-box {
             background-color: white;
@@ -137,8 +207,11 @@
             </div>
             <div class="col-md-8 col-12 p-0">
                 <div class="custom-box">
-                    <div class="custom-header text-center">
-                        <h3>{% block title %}{% endblock %}</h3>
+                    <div class="custom-header {% block header_classes %}header-center{% endblock %}">
+                        <div class="header-title">
+                            <h3>{% block title %}{% endblock %}</h3>
+                        </div>
+                        {% block header_actions %}{% endblock %}
                     </div>
                     <div class="custom-body">
                         {% block body %}{% endblock %}

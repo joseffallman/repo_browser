@@ -1,5 +1,25 @@
 {% extends "base.html" %}
 
+{% block header_classes %}header-left{% endblock %}
+
+{% block header_actions %}
+<div class="header-user-menu">
+    <div class="dropdown">
+        <button class="btn btn-sm dropdown-toggle d-flex align-items-center menu-btn" type="button"
+            data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="repo-title-icon me-2">
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{{ url_for('repos') }}">Hem</a></li>
+            <li><a class="dropdown-item" href="#" id="openSearchModalHeader">Sök</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('logout') }}">Logga ut</a></li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v10.2.1/ol.css">
@@ -116,7 +136,9 @@
 
     @media (max-width: 800px) {
         .modal-content {
-            height: 100%;
+            min-height: 100%;
+            border-radius: 0px;
+            border: 0px;
         }
     }
 
@@ -139,6 +161,7 @@
         width: 100%;
         padding: 10px;
         margin-bottom: 20px;
+        margin-top: 1px;
     }
 
     #searchTerm {
@@ -163,7 +186,7 @@
 
     /* Flikstyling */
     .tab {
-        overflow: hidden;
+        /* overflow: hidden; */
         border-bottom: 1px solid #ccc;
     }
 
@@ -340,6 +363,37 @@
     .input-group .input-group-text {
         padding: 10px;
     }
+
+    .upload-dropzone {
+        border: 2px dashed #d0d7de;
+        border-radius: 12px;
+        padding: 20px;
+        background-color: #f8f9fa;
+        transition: border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+        margin-bottom: 16px;
+    }
+
+    .upload-dropzone.drag-over {
+        border-color: #37a828;
+        border-width: 5px;
+        background-color: #d2f8cd;
+        opacity: 0.8;
+    }
+
+    .upload-dropzone .dropzone-hint {
+        margin-top: 10px;
+        color: #6c757d;
+        font-size: 0.95rem;
+    }
+
+    .upload-dropzone.drag-over .dropzone-hint {
+        color: #37a828;
+        font-weight: 600;
+    }
+
+    .upload-dropzone.drag-over .form-control {
+        opacity: 0.7;
+    }
 </style>
 
 <style>
@@ -392,31 +446,79 @@
     #map-info-filter {
         padding: 0 20px;
     }
+
+    /* New Layout Styles - Commit 3 */
+    .project-container {
+        max-width: 1000px;
+        margin: 0 auto;
+    }
+
+    .breadcrumb {
+        display: flex;
+        list-style: none;
+        padding: 0;
+        margin: 0 0 20px 0;
+        font-size: 0.95rem;
+        background-color: transparent;
+    }
+
+    .breadcrumb-item {
+        display: flex;
+        align-items: center;
+        margin-right: 10px;
+    }
+
+    .breadcrumb-item a {
+        text-decoration: none;
+        color: #0366d6;
+    }
+
+    .breadcrumb-item a:hover {
+        text-decoration: underline;
+    }
+
+    .breadcrumb-item:not(:first-child)::before {
+        content: "/";
+        margin-right: 10px;
+        color: #999;
+    }
+
+    .project-content {
+        display: flex;
+        flex-direction: column;
+        gap: 30px;
+    }
+
+    .project-footer {
+        margin-top: 40px;
+        padding-top: 20px;
+        border-top: 1px solid #e1e4e8;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .back-link {
+        color: #0366d6;
+        text-decoration: none;
+    }
+
+    .back-link:hover {
+        text-decoration: underline;
+    }
 </style>
 {% endblock %}
 
-{% block title %}Innehåll för användare: {{ repo_name }}{% endblock %}
+{% block title %}
+<span class="repo-title-icon">
+    <i class="bi bi-folder2-open"></i>
+</span>
+<span>{{ repo_name }}</span>
+{% endblock %}
 {% block body %}
 
 <!-- Fastighet-knapp -->
-<button class="fastighet-button" onclick="goToFastighet()">
-    <span class="iconify" data-icon="mdi-map-outline"></span>
-</button>
-
-<!-- Plus-knapp -->
-<button class="plus-button" id="openCreateModal">
-    <span class="iconify" data-icon="mdi-folder-plus-outline"></span>
-</button>
-
-<!-- Upload-knapp -->
-<button class="upload-button" id="openUploadModal">
-    <span class="iconify" data-icon="mdi-file-upload-outline"></span>
-</button>
-
-<!-- Sök-knapp -->
-<button class="search-button" id="openSearchModal">
-    <span class="iconify" data-icon="mdi-search"></span>
-</button>
+<!-- NOTE: Repo action buttons moved into the file section header to avoid floating duplicates on small screens -->
 
 <!-- Modal för sökning -->
 <div id="searchModal" class="modal fade" tabindex="-1" aria-labelledby="searchModalLabel" aria-hidden="true">
@@ -465,9 +567,10 @@
                     enctype="multipart/form-data">
                     <input type="hidden" name="path" value="{{ path }}">
                     <input type="hidden" name="owner" value="{{ owner }}">
-                    <div class="mb-3">
+                    <div id="uploadDropzone" class="upload-dropzone mb-3" role="region" aria-label="Drag and drop upload area">
                         <label for="fileInput" class="form-label">Välj fil</label>
                         <input type="file" name="file" id="fileInput" class="form-control" required>
+                        <div class="dropzone-hint">Eller "Dra och släpp" filer här. Välj sedan "Ladda upp".</div>
                     </div>
                     <button type="submit" class="btn btn-primary" onclick="loadingSpinner(true)">Ladda upp</button>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Avbryt</button>
@@ -517,6 +620,7 @@
             <button class="tablinks" id="mapTab" style="display:none;" onclick="openTab(event, 'Map')">Karta</button>
             <button class="tablinks" id="editCode" style="display:none;"
                 onclick="openTab(event, 'editPointCode')">Redigera punktkod</button>
+            <button class="tablinks" id="exportTab" style="display:none;" onclick="openTab(event, 'Export')">Exportera</button>
         </div>
 
         <!-- Flikinnehåll -->
@@ -608,6 +712,40 @@
             <button id="closeEditModal" type="button" class="btn btn-danger">Avbryt</button>
         </div>
 
+        <div id="Export" class="tabcontent">
+            <p class="h3">Exportera</p>
+            <p class="filepathlabel small"></p>
+            <p class="text">Starta en ny exportering av projektet. Kom ihåg att spara dina ändringar innan exporten påbörjas.</p>
+            <form action="{{ url_for('export_projekt', owner=owner, repo_name=repo_name, path=path) }}" method="post"
+                id="exportForm">
+                <label for="exportCRS" class="form-label">Koordinatsystem:</label>
+                <div class="d-flex flex-column flex-sm-row gap-2 align-items-center">
+                    <select name="exportCRS" id="exportCRS" class="form-select flex-grow-1">
+                        {% for crs in crs_list %}
+                        <option value="{{ crs.code }}">
+                            {{ crs.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" id="exportProject" class="btn btn-primary btn-lg">Exportera</button>
+                </div>
+                <input type="hidden" name="defaultCRS" id="defaultCRS" value="">
+                <input type="hidden" name="settingsFilePath" value="">
+                <input type="hidden" name="project" value="">
+            </form>
+            <p> </p>
+            <div id="lastArtifacts" style="display: none;">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Senaste exportering</h5>
+                        <p class="text">Ladda ner filerna som skapades från senaste exporteringen:</p>
+                        <div id="lastArtifactsTable" class="file-table"></div>
+                    </div>
+                </div>
+            </div>
+            <button id="closeEditModal" type="button" class="btn btn-danger" style="margin-top: 20px;">Avbryt</button>
+        </div>
+
     </div>
 </div>
 
@@ -665,17 +803,15 @@
 
 
 <!-- Navigering -->
-<div class="tree">
-    {% include 'tree_content.html' %}
-</div>
+<div class="project-container">
+    <div class="project-content">
+        {% include 'tree_content.html' %}
+    </div>
 
-<a href="{{ url_for('repos') }}">Tillbaka till listan över användare</a>
-
-
-<div class="text-center">
-    <a href="{{ url_for('logout') }}" class="btn btn-primary btn-lg">
-        <i class="bi bi-door-open-fill"></i> Logga ut.
-    </a>
+    <!-- Footer -->
+    <div class="project-footer">
+        <!-- Navigation moved to header menu -->
+    </div>
 </div>
 {% endblock %}
 
@@ -697,6 +833,17 @@
     }
 </script>
 <script>
+    // Hantera nedladdning av mapp
+    document.getElementById("downloadFolderBtn").onclick = function () {
+
+        const path = getPath();
+        const url =
+            `{{ url_for('download_folder', owner=owner, repo_name=repo_name) }}`
+            + `?path=${encodeURIComponent(path)}`;
+
+        window.location.href = url;
+    };
+
     // Öppna modalen för att skapa mapp
     document.getElementById('openCreateModal').onclick = function () {
 
@@ -724,11 +871,60 @@
         uploadFileModal.show();
     }
 
-    // Öppna modalen för att söka
-    document.getElementById('openSearchModal').onclick = function () {
-        var searchModal = new bootstrap.Modal(document.getElementById('searchModal'));
-        searchModal.show();
+    var uploadDropzone = document.getElementById('uploadDropzone');
+    var uploadFileInput = document.getElementById('fileInput');
 
+    if (uploadDropzone && uploadFileInput) {
+        ['dragenter', 'dragover'].forEach(function (eventName) {
+            uploadDropzone.addEventListener(eventName, function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                uploadDropzone.classList.add('drag-over');
+            });
+        });
+
+        ['dragleave', 'dragend'].forEach(function (eventName) {
+            uploadDropzone.addEventListener(eventName, function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!uploadDropzone.contains(event.relatedTarget)) {
+                    uploadDropzone.classList.remove('drag-over');
+                }
+            });
+        });
+
+        uploadDropzone.addEventListener('drop', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            uploadDropzone.classList.remove('drag-over');
+
+            if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+                var dataTransfer = new DataTransfer();
+                Array.from(event.dataTransfer.files).forEach(function (file) {
+                    dataTransfer.items.add(file);
+                });
+                uploadFileInput.files = dataTransfer.files;
+            }
+        });
+    }
+
+    // Öppna sökmodal från header eller avsnittsknapp (om den finns)
+    var openSearchHeader = document.getElementById('openSearchModalHeader');
+    if (openSearchHeader) {
+        openSearchHeader.addEventListener('click', function (e) {
+            e.preventDefault();
+            var searchModal = new bootstrap.Modal(document.getElementById('searchModal'));
+            searchModal.show();
+        });
+    }
+
+    var openSearchFolder = document.getElementById('openSearchModalFolder');
+    if (openSearchFolder) {
+        openSearchFolder.addEventListener('click', function (e) {
+            e.preventDefault();
+            var searchModal = new bootstrap.Modal(document.getElementById('searchModal'));
+            searchModal.show();
+        });
     }
 
     // Gå till fastighet-sidan
@@ -748,6 +944,27 @@
                 callback(false);
             });
     }
+</script>
+<script>
+    // Initiera Bootstrap-tooltips och touch-fallback
+    document.addEventListener('DOMContentLoaded', function () {
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.forEach(function (el) {
+            new bootstrap.Tooltip(el, { trigger: 'hover focus' });
+        });
+
+        // Touch fallback: visa tooltip vid touchstart i ~2s
+        if ('ontouchstart' in window) {
+            tooltipTriggerList.forEach(function (el) {
+                el.addEventListener('touchstart', function (e) {
+                    var tip = bootstrap.Tooltip.getInstance(el) || new bootstrap.Tooltip(el);
+                    tip.show();
+                    setTimeout(function () { try { tip.hide(); } catch (err) { } }, 2000);
+                    // Allow the button action to still run
+                });
+            });
+        }
+    });
 </script>
 <script>
     // Hantera sökningen
@@ -788,20 +1005,23 @@
             });
     });
 
-    // Ladda mappar dynamiskt med event delegation och laddar-symbol
-    document.addEventListener('DOMContentLoaded', function () {
-        var searchtreeList = document.getElementById("treeList");
+    // // Ladda mappar dynamiskt med event delegation och laddar-symbol
+    // Tyvvärr leder detta till flera buggar,
+    // bla så slutar knapparna att fungera (uppladdning, skapa mapp, sök osv).
 
-        searchtreeList.addEventListener('click', function (event) {
-            if (event.target.tagName === 'A' && event.target.closest('.searchresult')) {
-                event.preventDefault();
-                let url = event.target.getAttribute('href');
-                load_tree_content(url)
-                var searchModal = bootstrap.Modal.getInstance(document.getElementById('searchModal'));
-                searchModal.hide();
-            }
-        });
-    });
+    // document.addEventListener('DOMContentLoaded', function () {
+    //     var searchtreeList = document.getElementById("treeList");
+
+    //     searchtreeList.addEventListener('click', function (event) {
+    //         if (event.target.tagName === 'A' && event.target.closest('.searchresult')) {
+    //             event.preventDefault();
+    //             let url = event.target.getAttribute('href');
+    //             load_tree_content(url)
+    //             var searchModal = bootstrap.Modal.getInstance(document.getElementById('searchModal'));
+    //             searchModal.hide();
+    //         }
+    //     });
+    // });
 
     // Hämta kryssknappen och inputfältet
     document.getElementById('clearSearchTerm').addEventListener('click', function () {
@@ -1679,12 +1899,113 @@
         }
     });
 </script>
+<script>
+    // Funktioner för Export-fliken
+    function setExportCRS(settings) {
+        const form = document.getElementById("exportForm");
+        form.elements["defaultCRS"].value = settings.settingsCRS;
+        form.elements["settingsFilePath"].value = settings.proj_settings_path;
+        const select_CRS = form.elements["exportCRS"];
+        const settingsCRS = settings.settingsCRS.toLowerCase();
+
+        for (const option of select_CRS.options) {
+            if (option.value.toLowerCase() === settingsCRS) {
+                select_CRS.value = option.value;
+                break;
+            }
+        }
+
+    };
+
+function setArtifacts(artifacts) {
+    const lastArtifacts = document.getElementById("lastArtifacts");
+    const lastArtifactsTable = document.getElementById("lastArtifactsTable");
+
+    lastArtifactsTable.innerHTML = "";
+
+    if (!artifacts || artifacts.length === 0) {
+        lastArtifacts.style.display = "none";
+        return;
+    }
+
+    lastArtifacts.style.display = "block";
+
+    const table = document.createElement("table");
+    table.className = "file-table";
+
+    // Header
+    const thead = document.createElement("thead");
+    thead.innerHTML = `
+        <tr>
+            <th>Namn</th>
+            <th>Storlek</th>
+            <th>Skapad</th>
+            <th>Upphör</th>
+            <th></th>
+        </tr>
+    `;
+    table.appendChild(thead);
+
+    // Body
+    const tbody = document.createElement("tbody");
+
+    artifacts.forEach(artifact => {
+        const tr = document.createElement("tr");
+        tr.className = 'file-row';
+
+        const created = new Date(artifact.created_at);
+        const shortDate = created.toLocaleDateString("sv-SE");
+        const fullDate = created.toLocaleString("sv-SE");
+
+        const expire = new Date(artifact.expires_at);
+        const shortEndDate = expire.toLocaleDateString("sv-SE");
+        const fullEndDate = expire.toLocaleString("sv-SE");
+
+        const downloadLink = document.createElement("a");
+        downloadLink.href = "#";
+        downloadLink.textContent = "Ladda ner";
+        downloadLink.addEventListener("click", (event) => {
+            event.preventDefault();
+
+            const url =
+                `{{ url_for('download_artifacts', owner=owner, repo_name=repo_name) }}`
+                + `?artifact_id=${encodeURIComponent(artifact.id)}`
+                + `&artifact_name=${encodeURIComponent(artifact.name)}`;
+
+            window.location.href = url;
+        });
+
+        tr.innerHTML = `
+            <td>${artifact.name}</td>
+            <td>${formatSize(artifact.size_in_bytes)}</td>
+            <td title="${fullDate}">${shortDate}</td>
+            <td title="${fullEndDate}">${shortEndDate}</td>
+        `;
+
+        const actionTd = document.createElement("td");
+        actionTd.appendChild(downloadLink);
+        tr.appendChild(actionTd);
+
+        tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    lastArtifactsTable.appendChild(table);
+}
+function formatSize(size) {
+    if (size === undefined || size === null || size === '') return '-';
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+</script>
 
 <script>
     // Öppna redigeringsmodalen
     function openEditModal(filePath, editProject = false) {
         document.getElementById("mapTab").style.display = "none";
         document.getElementById("editCode").style.display = "none";
+        document.getElementById("exportTab").style.display = "none";
         document.getElementById("editTab").style.display = "inline-block";
         document.getElementById('editFilePath').value = "";
         document.getElementById('editFileContent').value = "";
@@ -1722,16 +2043,22 @@
                 if (editProject) {
                     document.getElementById("mapTab").style.display = "inline-block";
                     document.getElementById("editCode").style.display = "inline-block";
+                    document.getElementById("exportTab").style.display = "inline-block";
                     //openTab(null, 'Map');  // Öppna kartfliken
                     document.getElementById("mapTab").click();
                     setProjection(data.info.CRS);
                     displayMap(JSON.parse(data.content));  // Visa kartan
                     setCurrentPointData(JSON.parse(data.content)); // Visa punktdatan
                     renderPointsList(); // Visa punktkodslista
+                    setExportCRS(data.settings); // Visa exportinställningar
+                    setArtifacts(data.artifacts); // Visa artefakter från senaste exporten
                     document.getElementById("editCode").click();
                 } else {
                     document.getElementById("mapTab").style.display = "none";
                     document.getElementById("editCode").style.display = "none";
+                    document.getElementById("exportTab").style.display = "none";
+                    document.getElementById("lastArtifacts").style.display = "none";
+                    document.getElementById("lastArtifactsTable").innerHTML = "";
                     //openTab(null, 'FileContent');  // Öppna filfliken
                     // Öppna den första fliken som standard
                     document.getElementById("defaultOpen").click();
@@ -1744,7 +2071,7 @@
 
     };
 
-    document.querySelector('.tree').addEventListener('click', function (event) {
+    document.querySelector('.project-content').addEventListener('click', function (event) {
         if (event.target.classList.contains('edit-file-link')) {
             event.preventDefault();
             const filePath = event.target.dataset.filepath;
@@ -1759,6 +2086,9 @@
             event.preventDefault();
             const selectedOption = document.getElementById("editProject").elements["project"].value;
             const project = JSON.parse(selectedOption);
+
+            const form = document.getElementById("exportForm");
+            form.elements["project"].value = selectedOption; // Sätt värdet på exportForm
             openEditModal(project.path, editProject = true);
         }
     });
@@ -1788,7 +2118,7 @@
 <script>
     // Ladda mappar dynamiskt med event delegation och laddar-symbol
     document.addEventListener('DOMContentLoaded', function () {
-        const treeContainer = document.querySelector('.tree');
+        const treeContainer = document.querySelector('.project-content');
 
         treeContainer.addEventListener('click', function (event) {
             if (event.target.tagName === 'A' && event.target.closest('.folder')) {
@@ -1800,7 +2130,7 @@
     });
 
     function load_tree_content(url, updateHistory = true) {
-        const treeContainer = document.querySelector('.tree');
+        const treeContainer = document.querySelector('.project-content');
 
         // Visa laddar-symbolen
         loadingSpinner(true);
@@ -1814,6 +2144,12 @@
             .then(html => {
                 // Uppdatera innehållet
                 treeContainer.innerHTML = html;
+
+                // Om det finns en funktion för att ladda filinnehåll, anropa den
+                if (window.loadFileListContent) {
+                    window.loadFileListContent();
+                }
+
                 // Uppdatera URL:en i adressfältet
                 if (updateHistory) {
                     history.pushState({ url: url }, '', url);
@@ -1905,7 +2241,10 @@
                 if (Array.isArray(data) && data.length > 0) {
                     // Visa status för första pågående action
                     const action = data[0];
-                    let msg = `Konverterar "${action.name}". Arbetet startades ${action.created_at}.`;
+                    const expire = new Date(action.created_at);
+                    const shortEndDate = expire.toLocaleDateString("sv-SE");
+                    const fullEndDate = expire.toLocaleString("sv-SE");
+                    let msg = `Arbetar med "${action.name}". Arbetet startades ${fullEndDate}.`;
                     currentActionAlert = showTaskStatus(msg, "info", 0);
                 }
             })

@@ -1,0 +1,20 @@
+<!-- Breadcrumb Navigation Component -->
+{% if path %}
+<span id="path" data-path="{{path}}"></span>
+<nav class="breadcrumb">
+    <span class="breadcrumb-item home">
+        <a class="home-link" href="{{ url_for('repo_content', owner=owner, repo_name=repo_name, path='') }}" aria-label="Root">
+            <svg class="home-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M3 10L12 3l9 7v10a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5H10v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10Z"/>
+            </svg>
+        </a>
+    </span>
+    {% for current_path, part in current_paths %}
+    <span class="breadcrumb-item">
+        <a href="{{ url_for('repo_content', owner=owner, repo_name=repo_name, path=current_path) }}">{{ part }}</a>
+    </span>
+    {% endfor %}
+</nav>
+{% else %}
+<span id="path" data-path="/"></span>
+{% endif %}
