@@ -734,7 +734,16 @@
                 <input type="hidden" name="project" value="">
             </form>
             <p> </p>
-            <button id="closeEditModal" type="button" class="btn btn-danger">Avbryt</button>
+            <div id="lastArtifacts" style="display: none;">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Senaste exportering</h5>
+                        <p class="text">Ladda ner filerna som skapades från senaste exporteringen:</p>
+                        <div id="lastArtifactsTable" class="file-table"></div>
+                    </div>
+                </div>
+            </div>
+            <button id="closeEditModal" type="button" class="btn btn-danger" style="margin-top: 20px;">Avbryt</button>
         </div>
 
     </div>
@@ -1907,6 +1916,88 @@
         }
 
     };
+
+function setArtifacts(artifacts) {
+    const lastArtifacts = document.getElementById("lastArtifacts");
+    const lastArtifactsTable = document.getElementById("lastArtifactsTable");
+
+    lastArtifactsTable.innerHTML = "";
+
+    if (!artifacts || artifacts.length === 0) {
+        lastArtifacts.style.display = "none";
+        return;
+    }
+
+    lastArtifacts.style.display = "block";
+
+    const table = document.createElement("table");
+    table.className = "file-table";
+
+    // Header
+    const thead = document.createElement("thead");
+    thead.innerHTML = `
+        <tr>
+            <th>Namn</th>
+            <th>Storlek</th>
+            <th>Skapad</th>
+            <th>Upphör</th>
+            <th></th>
+        </tr>
+    `;
+    table.appendChild(thead);
+
+    // Body
+    const tbody = document.createElement("tbody");
+
+    artifacts.forEach(artifact => {
+        const tr = document.createElement("tr");
+        tr.className = 'file-row';
+
+        const created = new Date(artifact.created_at);
+        const shortDate = created.toLocaleDateString("sv-SE");
+        const fullDate = created.toLocaleString("sv-SE");
+
+        const expire = new Date(artifact.expires_at);
+        const shortEndDate = expire.toLocaleDateString("sv-SE");
+        const fullEndDate = expire.toLocaleString("sv-SE");
+
+        const downloadLink = document.createElement("a");
+        downloadLink.href = "#";
+        downloadLink.textContent = "Ladda ner";
+        downloadLink.addEventListener("click", (event) => {
+            event.preventDefault();
+
+            const url =
+                `{{ url_for('download_artifacts', owner=owner, repo_name=repo_name) }}`
+                + `?artifact_id=${encodeURIComponent(artifact.id)}`
+                + `&artifact_name=${encodeURIComponent(artifact.name)}`;
+
+            window.location.href = url;
+        });
+
+        tr.innerHTML = `
+            <td>${artifact.name}</td>
+            <td>${formatSize(artifact.size_in_bytes)}</td>
+            <td title="${fullDate}">${shortDate}</td>
+            <td title="${fullEndDate}">${shortEndDate}</td>
+        `;
+
+        const actionTd = document.createElement("td");
+        actionTd.appendChild(downloadLink);
+        tr.appendChild(actionTd);
+
+        tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    lastArtifactsTable.appendChild(table);
+}
+function formatSize(size) {
+    if (size === undefined || size === null || size === '') return '-';
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
 </script>
 
 <script>
@@ -1960,11 +2051,14 @@
                     setCurrentPointData(JSON.parse(data.content)); // Visa punktdatan
                     renderPointsList(); // Visa punktkodslista
                     setExportCRS(data.settings); // Visa exportinställningar
+                    setArtifacts(data.artifacts); // Visa artefakter från senaste exporten
                     document.getElementById("editCode").click();
                 } else {
                     document.getElementById("mapTab").style.display = "none";
                     document.getElementById("editCode").style.display = "none";
                     document.getElementById("exportTab").style.display = "none";
+                    document.getElementById("lastArtifacts").style.display = "none";
+                    document.getElementById("lastArtifactsTable").innerHTML = "";
                     //openTab(null, 'FileContent');  // Öppna filfliken
                     // Öppna den första fliken som standard
                     document.getElementById("defaultOpen").click();
@@ -2147,7 +2241,10 @@
                 if (Array.isArray(data) && data.length > 0) {
                     // Visa status för första pågående action
                     const action = data[0];
-                    let msg = `Konverterar "${action.name}". Arbetet startades ${action.created_at}.`;
+                    const expire = new Date(action.created_at);
+                    const shortEndDate = expire.toLocaleDateString("sv-SE");
+                    const fullEndDate = expire.toLocaleString("sv-SE");
+                    let msg = `Arbetar med "${action.name}". Arbetet startades ${fullEndDate}.`;
                     currentActionAlert = showTaskStatus(msg, "info", 0);
                 }
             })
