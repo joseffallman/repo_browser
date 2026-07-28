@@ -902,7 +902,7 @@ def export_projekt(repo_name, owner, path):
 
     delete_data = {
         "branch": "main",
-        "message": "Radera settings fil efter export.",
+        "message": "Radera settings fil efter export. [skip ci]",
         "files": deleteSettingsfiles
     }
 
