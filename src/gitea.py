@@ -193,6 +193,8 @@ def fetch_artifacts(gitea: OAuth2Session, owner, repo_name, path) -> list:
                     continue
 
                 artifact_info = response.json()
+                if artifact_info.get("expired", False):
+                    continue
                 artifacts.append(artifact_info)
 
         return artifacts
