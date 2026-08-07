@@ -169,6 +169,84 @@ ul li:hover {
     font-size: 12px;
 }
 
+#lastArtifactsTable {
+    width: 100%;
+}
+
+#lastArtifactsTable table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+}
+
+#lastArtifactsTable thead th {
+    white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+    #lastArtifactsTable table,
+    #lastArtifactsTable thead,
+    #lastArtifactsTable tbody,
+    #lastArtifactsTable tr,
+    #lastArtifactsTable th,
+    #lastArtifactsTable td {
+        display: block;
+        width: 100%;
+    }
+
+    #lastArtifactsTable thead {
+        display: none;
+    }
+
+    #lastArtifactsTable tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 0;
+    }
+
+    #lastArtifactsTable tbody tr {
+        display: block;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 0.9rem 1rem;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    #lastArtifactsTable tbody td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.45rem 0;
+        border: none;
+    }
+
+    #lastArtifactsTable tbody td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: #475569;
+        min-width: 6rem;
+        flex-shrink: 0;
+    }
+
+    #lastArtifactsTable tbody td:last-child {
+        justify-content: flex-end;
+        padding-top: 0.75rem;
+        margin-top: 0.25rem;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    #lastArtifactsTable tbody td:last-child::before {
+        content: "Åtgärd";
+    }
+
+    #lastArtifactsTable tbody td:last-child a {
+        width: auto;
+    }
+}
+
 /* Filtypsikoner (diskreta SVG-ikoner via data-URI) */
 .file-icon {
     display: inline-block;

@@ -1976,15 +1976,15 @@ function setArtifacts(artifacts) {
         });
 
         tr.innerHTML = `
-            <td>${artifact.name}</td>
-            <td>${formatSize(artifact.size_in_bytes)}</td>
-            <td title="${fullDate}">${shortDate}</td>
-            <td title="${fullEndDate}">${shortEndDate}</td>
+            <td data-label="Namn">${artifact.name}</td>
+            <td data-label="Storlek">${formatSize(artifact.size_in_bytes)}</td>
+            <td data-label="Skapad" title="${fullDate}">${shortDate}</td>
+            <td data-label="Upphör" title="${fullEndDate}">${shortEndDate}</td>
+            <td data-label="Åtgärd"></td>
         `;
 
-        const actionTd = document.createElement("td");
+        const actionTd = tr.querySelector("td:last-child");
         actionTd.appendChild(downloadLink);
-        tr.appendChild(actionTd);
 
         tbody.appendChild(tr);
     });
