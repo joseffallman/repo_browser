@@ -157,7 +157,7 @@ def fetch_artifacts(gitea: OAuth2Session, owner, repo_name, path) -> list:
 
     :param owner: Ägaren av repot (repository)
     :param repo_name: Namnet på repot
-    :param sha: SHA för den senaste commiten
+    :param path: Sökvägen till rw5 filen i repot
     :raises HTTPError: Om det uppstår fel vid API-anropet
     """
     artifacts = []
@@ -181,7 +181,7 @@ def fetch_artifacts(gitea: OAuth2Session, owner, repo_name, path) -> list:
             if commit_sha is None:
                 continue
 
-            artifacts_id = read_commit_status(gitea, owner, repo_name, commit_sha)
+            artifacts_id = read_commit_status(gitea, owner, repo_name, commit_sha, path)
 
             for id in artifacts_id:
                 # Gör GET-förfrågan till Gitea API för att hämta artifact information.
@@ -207,8 +207,11 @@ def fetch_artifacts(gitea: OAuth2Session, owner, repo_name, path) -> list:
         raise e
 
 
-def read_commit_status(gitea, owner, repo_name, commit_sha) -> list:
-    """Read commit statuses and extract artifacts IDs from the description."""
+def read_commit_status(gitea, owner, repo_name, commit_sha, path) -> list:
+    """Read commit statuses and extract artifacts IDs from the description.
+
+    commit_sha: The SHA of the commit to read statuses for.
+    path: The path to the file in the repository."""
 
     # Make a GET request for commit statuses.
     response = gitea.get(
@@ -227,6 +230,9 @@ def read_commit_status(gitea, owner, repo_name, commit_sha) -> list:
         target_url = commit_status.get("target_url", "")
         desc = commit_status.get("description", "").lower()
         if not target_url and not desc:
+            continue
+
+        if target_url.lower() != path.lower():
             continue
 
         id = desc.split("id:")[-1].strip() if "id:" in desc else None
