@@ -489,6 +489,65 @@
         gap: 30px;
     }
 
+    .recent-project-item {
+        width: 100%;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .recent-project-main {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .recent-project-link {
+        display: inline-block;
+        max-width: 100%;
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .recent-project-link:hover {
+        text-decoration: underline;
+    }
+
+    .recent-project-path {
+        display: block;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    .recent-project-date {
+        flex-shrink: 0;
+        white-space: nowrap;
+        text-align: right;
+        margin-left: auto;
+        align-self: flex-start;
+    }
+
+    @media (max-width: 576px) {
+        .recent-project-item {
+            flex-wrap: wrap;
+        }
+
+        .recent-project-main {
+            width: 100%;
+            flex-basis: 100%;
+        }
+
+        .recent-project-date {
+            width: 100%;
+            margin-left: 0;
+            text-align: left;
+        }
+    }
+
     .project-footer {
         margin-top: 40px;
         padding-top: 20px;
@@ -546,6 +605,21 @@
                 <ul id="treeList" class="file-list">
                     <!-- Lista med filer -->
                 </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal med senaste projekt -->
+<div id="recentProjectsModal" class="modal fade" tabindex="-1" aria-labelledby="recentProjectsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="recentProjectsModalLabel">Senaste ändrade projekten</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="list-group" id="recentProjectsList"></div>
             </div>
         </div>
     </div>
@@ -924,6 +998,63 @@
             e.preventDefault();
             var searchModal = new bootstrap.Modal(document.getElementById('searchModal'));
             searchModal.show();
+        });
+    }
+
+    var recentProjectsList = document.getElementById('recentProjectsList');
+    var recentProjectsModal = new bootstrap.Modal(document.getElementById('recentProjectsModal'));
+
+    async function openRecentProjectsModal() {
+        if (!recentProjectsList) return;
+
+        recentProjectsList.innerHTML = '<div class="list-group-item text-muted">Laddar senaste projekt…</div>';
+        recentProjectsModal.show();
+
+        try {
+            const response = await fetch(`/repo/{{ owner }}/{{ repo_name }}/recent_projects`);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const data = await response.json();
+            const projects = Array.isArray(data.projects) ? data.projects : [];
+
+            if (!projects.length) {
+                recentProjectsList.innerHTML = '<div class="list-group-item text-muted">Inga RW5-projekt hittades i senaste committerna.</div>';
+                return;
+            }
+
+            recentProjectsList.innerHTML = projects.map(function (project) {
+                const formattedDate = project.date ? new Date(project.date).toLocaleString('sv-SE', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                }) : 'Okänt datum';
+
+                return `
+                <a class="recent-project-link" href="${project.href}">
+                    <div class="list-group-item list-group-item-action recent-project-item">
+                        <div class="recent-project-main text-start">
+                            <div class="fw-semibold">${project.filename}</div>
+                            <small class="text-secondary fs-6 recent-project-path">${project.path}</small>
+                        </div>
+                        <small class="text-secondary recent-project-date">${formattedDate}</small>
+                    </div>
+                </a>
+                `;
+            }).join('');
+        } catch (error) {
+            console.error('Failed to load recent projects', error);
+            recentProjectsList.innerHTML = '<div class="list-group-item text-danger">Kunde inte hämta senaste projekt.</div>';
+        }
+    }
+
+    var openRecentProjectsBtn = document.getElementById('openRecentProjectsModalBtn');
+    if (openRecentProjectsBtn) {
+        openRecentProjectsBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            openRecentProjectsModal();
         });
     }
 

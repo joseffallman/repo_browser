@@ -809,6 +809,65 @@ def contents_json(owner, repo_name):
         return jsonify({"error": f"Fel: {e}"}), 500
 
 
+@app.route("/repo/<owner>/<repo_name>/recent_projects", methods=["GET"])
+@login_required
+def recent_projects(owner, repo_name):
+    """Return the 10 latest unique .rw5 files from the most recent repo commits."""
+    try:
+        before_request()
+        gitea = OAuth2Session(client_id, token=session["oauth_token"])
+
+        resp = gitea.get(
+            f"{api_base_url}/repos/{owner}/{repo_name}/commits",
+            params={"stat": False, "verification": False},
+        )
+        resp.raise_for_status()
+        commits = resp.json()
+
+        if not isinstance(commits, list):
+            return jsonify({"projects": []})
+
+        seen = set()
+        projects = []
+
+        for commit in commits:
+            if len(projects) >= 10:
+                break
+            commit_files = commit.get("files") or []
+            date_value = commit.get("created", "")
+            for file_entry in commit_files:
+                filename = str(file_entry.get("filename") or "").strip()
+                if not filename or not filename.lower().endswith(".rw5"):
+                    continue
+                if filename in seen:
+                    continue
+                seen.add(filename)
+
+                href = url_for(
+                    "repo_content",
+                    owner=owner,
+                    repo_name=repo_name,
+                    path=filename.rsplit("/", 1)[0],
+                )
+
+                projects.append(
+                    {
+                        "filename": filename.rsplit("/", 1)[-1],
+                        "path": filename,
+                        "date": date_value,
+                        "href": href,
+                    }
+                )
+                if len(projects) >= 10:
+                    break
+
+        return jsonify({"projects": projects})
+    except HTTPError as http_err:
+        return jsonify({"error": f"HTTP-fel: {http_err}"}), 500
+    except Exception as e:
+        return jsonify({"error": f"Fel: {e}"}), 500
+
+
 @app.route("/repo/<repo_name>/edit_file", methods=["POST"])
 @login_required
 def edit_file(repo_name):

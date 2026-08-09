@@ -133,3 +133,52 @@ def test_upload_modal_has_drag_and_drop_zone(oauth2session, test_app):
     assert response.status_code == 200
     assert b'id="uploadDropzone"' in response.data
     assert "Dra och släpp filer här".encode("utf-8") in response.data
+
+
+def test_recent_projects_returns_latest_unique_rw5_files(oauth2session, test_app):
+    """Recent-project endpoint should return the newest unique RW5 files."""
+
+    commits_response = Mock()
+    commits_response.json.return_value = [
+        {
+            "sha": "a1",
+            "commit": {"author": {"date": "2024-01-10T00:00:00Z"}},
+            "files": [
+                {"filename": "latest.rw5"},
+                {"filename": "notes.txt"},
+                {"filename": "latest.rw5"},
+            ],
+        },
+        {
+            "sha": "b2",
+            "commit": {"author": {"date": "2024-01-09T00:00:00Z"}},
+            "files": [
+                {"filename": "older.rw5"},
+                {"filename": "latest.rw5"},
+            ],
+        },
+        {
+            "sha": "c3",
+            "commit": {"author": {"date": "2024-01-08T00:00:00Z"}},
+            "files": [{"filename": "another.rw5"}],
+        },
+    ]
+    commits_response.raise_for_status = Mock()
+
+    mock_oauth2 = Mock()
+    mock_oauth2.get.return_value = commits_response
+    oauth2session.return_value = mock_oauth2
+
+    with test_app.session_transaction() as session:
+        session["oauth_token"] = "fake-token"
+        session["user"] = {"login": "tester"}
+
+    response = test_app.get("/repo/user/repo/recent_projects")
+
+    assert response.status_code == 200
+    data = response.get_json()
+    assert [item["filename"] for item in data["projects"]] == [
+        "latest.rw5",
+        "older.rw5",
+        "another.rw5",
+    ]
