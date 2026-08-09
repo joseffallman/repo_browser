@@ -4,6 +4,7 @@ import ezdxf
 
 from src.fastighet.routes import validate_license_and_email
 from src.fastighet.tasks import create_dxf
+from src.config import jocoding_validation_url
 
 
 def test_create_dxf():
@@ -25,9 +26,9 @@ def test_create_dxf():
                             [6435122.303, 335095.882],
                             [6435129.817, 335046.751],
                             [6435044.187, 335055.179],
-                            [6435049.763, 335110.696]
+                            [6435049.763, 335110.696],
                         ]
-                    ]
+                    ],
                 },
                 "properties": {
                     "objektidentitet": "8eb74e9c-7b13-b737-9ec2-f665b864b919",
@@ -41,10 +42,10 @@ def test_create_dxf():
                     "block": "1",
                     "enhet": 7,
                     "omradesnummer": 1,
-                    "etikett": "1:7"
-                }
+                    "etikett": "1:7",
+                },
             }
-        ]
+        ],
     }
 
     # Kör funktionen
@@ -69,14 +70,9 @@ def test_create_dxf():
 
 def test_validate_license_and_email_valid(requests_mock):
     # Mocka den externa verifierings-URL:en
-    requests_mock.get(
-        "https://din-verifierings-url.se/validate",
-        json={"valid": True},
-        status_code=200
-    )
+    requests_mock.get(jocoding_validation_url, json={"success": True}, status_code=200)
 
-    result = validate_license_and_email(
-        "VALID_API_KEY_12345", "test@example.com")
+    result = validate_license_and_email("VALID_API_KEY_12345", "test@example.com")
     assert result is True
 
 
@@ -92,19 +88,16 @@ def test_validate_license_and_email_invalid_license():
 
 def test_validate_license_and_email_external_api_rejects(requests_mock):
     requests_mock.get(
-        "https://din-verifierings-url.se/validate",
-        json={"valid": False},
-        status_code=200
+        jocoding_validation_url,
+        json={"success": False},
+        status_code=200,
     )
 
-    result = validate_license_and_email(
-        "VALID_API_KEY_12345", "test@example.com")
+    result = validate_license_and_email("VALID_API_KEY_12345", "test@example.com")
     assert result is False
 
 
 def test_validate_license_and_email_request_exception(requests_mock):
-    requests_mock.get("https://din-verifierings-url.se/validate",
-                      exc=Exception("Network error"))
-    result = validate_license_and_email(
-        "VALID_API_KEY_12345", "test@example.com")
+    requests_mock.get(jocoding_validation_url, exc=Exception("Network error"))
+    result = validate_license_and_email("VALID_API_KEY_12345", "test@example.com")
     assert result is False

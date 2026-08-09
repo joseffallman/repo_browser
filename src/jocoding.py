@@ -16,9 +16,9 @@ def validate_license_and_email(license_key: str, email: str) -> bool:
         response = requests.get(
             jocoding_validation_url,
             params={"api_key": license_key, "email": email},
-            timeout=5
+            timeout=5,
         )
         return response.status_code == 200 and response.json().get("success", False)
-    except requests.RequestException as e:
+    except Exception as e:
         print(f"Validation error: {e}")
         return False

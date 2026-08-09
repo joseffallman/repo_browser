@@ -1,4 +1,4 @@
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from flask import get_flashed_messages
 
@@ -34,7 +34,7 @@ def test_login(test_app, requests_mock):
     )
 
 
-# @patch("src.app.OAuth2Session")
+@patch("src.app.OAuth2Session")
 def test_repo_contents(oauth2session, test_app):
     """Test that file and folders show up on repo content."""
 
