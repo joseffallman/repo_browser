@@ -112,7 +112,7 @@ def login():
         gitea = OAuth2Session(
             client_id=client_id,
             redirect_uri=f"{app_url}callback",
-            scope="repository admin",
+            scope="repository",
         )
         authorization_url, state = gitea.authorization_url(authorization_base_url)
 
