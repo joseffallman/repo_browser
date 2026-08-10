@@ -261,3 +261,53 @@ def test_admin_user_tokens_requires_basic_auth_session(test_app):
 
     assert response.status_code == 302
     assert response.headers["Location"] == "/admin/token-login"
+
+
+@patch("src.app.requests.post")
+@patch("src.app.requests.get")
+@patch("src.app.OAuth2Session")
+def test_admin_user_can_create_token_for_selected_user(
+    oauth2session, requests_get, requests_post, test_app
+):
+    """Admin should be able to create a token for another user with selected scopes."""
+
+    existing_tokens_response = Mock()
+    existing_tokens_response.json.return_value = []
+    existing_tokens_response.raise_for_status = Mock()
+    requests_get.return_value = existing_tokens_response
+
+    created_token_response = Mock()
+    created_token_response.json.return_value = {
+        "name": "Bot token",
+        "sha1": "abc123def4567890",
+        "scopes": ["read:repository", "write:issue"],
+    }
+    created_token_response.raise_for_status = Mock()
+    requests_post.return_value = created_token_response
+
+    oauth2session.return_value = Mock()
+
+    with test_app.session_transaction() as session:
+        session["oauth_token"] = "fake-token"
+        session["user"] = {"login": "admin", "is_admin": True}
+        session["gitea_admin_username"] = "admin"
+        session["gitea_admin_password"] = "secret"
+
+    response = test_app.post(
+        "/admin/users/alice/tokens",
+        data={
+            "token_name": "Bot token",
+            "scope_read_repository": "on",
+            "scope_write_issue": "on",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/admin/users/alice/tokens"
+
+    requests_post.assert_called_once()
+    payload = requests_post.call_args.kwargs["json"]
+    assert payload["name"] == "Bot token"
+    assert "read:repository" in payload["scopes"]
+    assert "write:issue" in payload["scopes"]

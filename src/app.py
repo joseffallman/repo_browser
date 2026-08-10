@@ -57,6 +57,18 @@ app.register_blueprint(fastighetsindelning_bp, url_prefix="/fastighet")
 app.register_blueprint(hojd_bp, url_prefix="/hojd")
 limiter.init_app(app)
 
+GITEA_TOKEN_SCOPES = [
+    "activitypub",
+    "admin",
+    "issue",
+    "misc",
+    "notification",
+    "organization",
+    "package",
+    "repository",
+    "user",
+]
+
 
 def sanitize_folder_name(name):
     if not name:
@@ -100,7 +112,7 @@ def login():
         gitea = OAuth2Session(
             client_id=client_id,
             redirect_uri=f"{app_url}callback",
-            scope="repository",
+            scope="repository admin",
         )
         authorization_url, state = gitea.authorization_url(authorization_base_url)
 
@@ -116,6 +128,8 @@ def login():
 def logout():
     session.pop("oauth_token", None)  # Ta bort OAuth-token från sessionen
     session.pop("user", None)
+    session.pop("gitea_admin_username", None)
+    session.pop("gitea_admin_password", None)
     flash("Du har loggat ut.", "primary")
     return redirect(url_for("home"))
 
@@ -350,7 +364,7 @@ def admin_dashboard():
     )
 
 
-@app.route("/admin/users/<username>/tokens")
+@app.route("/admin/users/<username>/tokens", methods=["GET", "POST"])
 @login_required
 def admin_user_tokens(username):
     current_user = session.get("user") or {}
@@ -364,6 +378,60 @@ def admin_user_tokens(username):
             "warning",
         )
         return redirect(url_for("admin_token_login"))
+
+    created_token = None
+    created_token_name = None
+
+    if request.method == "POST":
+        token_name = (request.form.get("token_name") or "").strip()
+        if not token_name:
+            flash("Ange ett namn för tokenet innan du skapar det.", "warning")
+            return redirect(url_for("admin_user_tokens", username=username))
+
+        selected_scopes = []
+        for scope in GITEA_TOKEN_SCOPES:
+            if request.form.get(f"scope_read_{scope}") == "on":
+                selected_scopes.append(f"read:{scope}")
+            if request.form.get(f"scope_write_{scope}") == "on":
+                selected_scopes.append(f"write:{scope}")
+
+        if not selected_scopes:
+            flash("Välj minst en scope för tokenet.", "warning")
+            return redirect(url_for("admin_user_tokens", username=username))
+
+        try:
+            before_request()
+            username_for_auth, password_for_auth = get_admin_basic_auth()
+            response = requests.post(
+                f"{api_base_url}/users/{username}/tokens",
+                auth=(username_for_auth, password_for_auth),
+                json={"name": token_name, "scopes": selected_scopes},
+                timeout=20,
+            )
+            response.raise_for_status()
+            payload = response.json() or {}
+            created_token = (
+                payload.get("sha1")
+                or payload.get("token")
+                or payload.get("access_token")
+                or payload.get("token_value")
+                or ""
+            )
+            created_token_name = token_name
+            flash("Token skapades framgångsrikt.", "success")
+        except HTTPError as http_err:
+            flash(f"HTTP-fel vid skapande av token: {http_err}", "danger")
+            if (
+                getattr(http_err, "response", None) is not None
+                and http_err.response.status_code == 401
+            ):
+                session.pop("gitea_admin_username", None)
+                session.pop("gitea_admin_password", None)
+                return redirect(url_for("admin_token_login"))
+            return redirect(url_for("admin_user_tokens", username=username))
+        except Exception as e:
+            flash(f"Något gick fel vid skapande av token: {e}", "danger")
+            return redirect(url_for("admin_user_tokens", username=username))
 
     try:
         before_request()
@@ -385,7 +453,7 @@ def admin_user_tokens(username):
             normalized_tokens.append(
                 {
                     "name": token.get("name") or username,
-                    "last_used": token.get("last_used_at"),
+                    "last_used": token.get("last_used_at") or token.get("last_used"),
                     "scopes": scopes,
                     "token_last_eight": token.get("token_last_eight") or "",
                 }
@@ -411,6 +479,9 @@ def admin_user_tokens(username):
         tokens=normalized_tokens,
         is_admin=current_user.get("is_admin"),
         admin_basic_auth_enabled=admin_basic_auth_enabled(),
+        created_token=created_token,
+        created_token_name=created_token_name,
+        token_scopes=GITEA_TOKEN_SCOPES,
     )
 
 

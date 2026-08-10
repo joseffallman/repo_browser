@@ -31,6 +31,54 @@
         </div>
     </div>
 
+    {% if created_token %}
+    <div class="alert alert-success">
+        <strong>Ny token skapad för {{ created_token_name }}:</strong>
+        <div class="mt-2"><code>{{ created_token }}</code></div>
+    </div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h4 class="h5 mb-3">Skapa ny token</h4>
+            <form method="POST" action="{{ url_for('admin_user_tokens', username=username) }}">
+                <div class="mb-3">
+                    <label for="token_name" class="form-label">Namn</label>
+                    <input type="text" class="form-control" id="token_name" name="token_name" required>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle border rounded overflow-hidden">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Scope</th>
+                                <th scope="col" class="text-center">Read</th>
+                                <th scope="col" class="text-center">Write</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for scope in token_scopes %}
+                            <tr>
+                                <td>{{ scope }}</td>
+                                <td class="text-center">
+                                    <input class="form-check-input" type="checkbox" name="scope_read_{{ scope }}" id="scope_read_{{ scope }}" value="on">
+                                </td>
+                                <td class="text-center">
+                                    <input class="form-check-input" type="checkbox" name="scope_write_{{ scope }}" id="scope_write_{{ scope }}" value="on">
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-3">
+                    <button type="submit" class="btn btn-primary">Skapa token</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     {% if tokens %}
     <div class="table-responsive d-none d-md-block">
         <table class="table table-hover align-middle shadow-sm rounded overflow-hidden">
