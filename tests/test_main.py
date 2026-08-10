@@ -311,3 +311,46 @@ def test_admin_user_can_create_token_for_selected_user(
     assert payload["name"] == "Bot token"
     assert "read:repository" in payload["scopes"]
     assert "write:issue" in payload["scopes"]
+
+
+@patch("src.app.requests.delete")
+@patch("src.app.requests.get")
+@patch("src.app.OAuth2Session")
+def test_admin_user_can_delete_token_for_selected_user(
+    oauth2session, requests_get, requests_delete, test_app
+):
+    """Admin should be able to delete a token for another user by its id."""
+
+    existing_tokens_response = Mock()
+    existing_tokens_response.json.return_value = [
+        {"id": 42, "name": "Old token", "scopes": ["read:repository"]}
+    ]
+    existing_tokens_response.raise_for_status = Mock()
+    requests_get.return_value = existing_tokens_response
+
+    delete_response = Mock()
+    delete_response.raise_for_status = Mock()
+    requests_delete.return_value = delete_response
+
+    oauth2session.return_value = Mock()
+
+    with test_app.session_transaction() as session:
+        session["oauth_token"] = "fake-token"
+        session["user"] = {"login": "admin", "is_admin": True}
+        session["gitea_admin_username"] = "admin"
+        session["gitea_admin_password"] = "secret"
+
+    response = test_app.post(
+        "/admin/users/alice/tokens/42/delete",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/admin/users/alice/tokens"
+
+    requests_delete.assert_called_once()
+    assert (
+        requests_delete.call_args.args[0]
+        == "https://gitea_instance_url/api/v1/users/alice/tokens/42"
+    )
+    assert requests_delete.call_args.kwargs["auth"] == ("admin", "secret")

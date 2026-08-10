@@ -88,6 +88,7 @@
                     <th>Senast använd</th>
                     <th>Scopes</th>
                     <th>Token sista 8</th>
+                    <th class="text-end">Åtgärd</th>
                 </tr>
             </thead>
             <tbody>
@@ -111,6 +112,15 @@
                         {% endif %}
                     </td>
                     <td><code>{{ token.token_last_eight }}</code></td>
+                    <td class="text-end">
+                        {% if token.id %}
+                        <form method="POST" action="{{ url_for('admin_delete_user_token', username=username, token_id=token.id) }}" onsubmit="return confirm('Vill du ta bort den här tokenen?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Ta bort</button>
+                        </form>
+                        {% else %}
+                        <span class="text-muted small">Ingen id</span>
+                        {% endif %}
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -145,6 +155,14 @@
                         <span class="text-muted">Ingen scope</span>
                     {% endif %}
                 </div>
+
+                {% if token.id %}
+                <div class="mt-3 text-end">
+                    <form method="POST" action="{{ url_for('admin_delete_user_token', username=username, token_id=token.id) }}" onsubmit="return confirm('Vill du ta bort den här tokenen?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Ta bort</button>
+                    </form>
+                </div>
+                {% endif %}
             </div>
         </div>
         {% endfor %}

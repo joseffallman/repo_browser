@@ -452,6 +452,7 @@ def admin_user_tokens(username):
                 scopes = [scopes]
             normalized_tokens.append(
                 {
+                    "id": token.get("id"),
                     "name": token.get("name") or username,
                     "last_used": token.get("last_used_at") or token.get("last_used"),
                     "scopes": scopes,
@@ -483,6 +484,48 @@ def admin_user_tokens(username):
         created_token_name=created_token_name,
         token_scopes=GITEA_TOKEN_SCOPES,
     )
+
+
+@app.route("/admin/users/<username>/tokens/<int:token_id>/delete", methods=["POST"])
+@login_required
+def admin_delete_user_token(username, token_id):
+    current_user = session.get("user") or {}
+    if not current_user.get("is_admin"):
+        flash("Du har inte behörighet att ta bort tokeninformation.", "danger")
+        return redirect(url_for("admin_dashboard"))
+
+    if not admin_basic_auth_enabled():
+        flash(
+            "Du måste logga in med Gitea-admin-användarnamn och lösenord först.",
+            "warning",
+        )
+        return redirect(url_for("admin_token_login"))
+
+    try:
+        before_request()
+        username_for_auth, password_for_auth = get_admin_basic_auth()
+        response = requests.delete(
+            f"{api_base_url}/users/{username}/tokens/{token_id}",
+            auth=(username_for_auth, password_for_auth),
+            timeout=20,
+        )
+        response.raise_for_status()
+        flash("Token togs bort framgångsrikt.", "success")
+    except HTTPError as http_err:
+        flash(f"HTTP-fel vid borttagning av token: {http_err}", "danger")
+        if (
+            getattr(http_err, "response", None) is not None
+            and http_err.response.status_code == 401
+        ):
+            session.pop("gitea_admin_username", None)
+            session.pop("gitea_admin_password", None)
+            return redirect(url_for("admin_token_login"))
+        return redirect(url_for("admin_user_tokens", username=username))
+    except Exception as e:
+        flash(f"Något gick fel vid borttagning av token: {e}", "danger")
+        return redirect(url_for("admin_user_tokens", username=username))
+
+    return redirect(url_for("admin_user_tokens", username=username))
 
 
 @app.route("/repo/<owner>/<repo_name>/contents/", defaults={"path": ""})
