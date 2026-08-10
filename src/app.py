@@ -20,6 +20,7 @@ from flask import (
     url_for,
 )
 from flask_migrate import Migrate
+import requests
 from requests.exceptions import HTTPError
 from requests_oauthlib import OAuth2Session
 
@@ -180,6 +181,65 @@ def before_request():
         refresh()
 
 
+def admin_basic_auth_enabled():
+    username = session.get("gitea_admin_username")
+    password = session.get("gitea_admin_password")
+    return bool(username and password)
+
+
+def get_admin_basic_auth():
+    username = session.get("gitea_admin_username")
+    password = session.get("gitea_admin_password")
+    if not username or not password:
+        return None
+    return username, password
+
+
+@app.route("/admin/token-login", methods=["GET", "POST"])
+@login_required
+def admin_token_login():
+    current_user = session.get("user") or {}
+    if not current_user.get("is_admin"):
+        flash("Du har inte behörighet att använda admin-tokeninloggning.", "danger")
+        return redirect(url_for("admin_dashboard"))
+
+    if request.method == "POST":
+        username = (request.form.get("username") or "").strip()
+        password = request.form.get("password") or ""
+
+        if not username or not password:
+            flash("Ange både användarnamn och lösenord för Gitea-admin.", "warning")
+            return redirect(url_for("admin_token_login"))
+
+        session["gitea_admin_username"] = username
+        session["gitea_admin_password"] = password
+        flash("Gitea-admin inloggning sparad i sessionen.", "success")
+        return redirect(url_for("admin_dashboard"))
+
+    return render_template(
+        "admin_token_login.html",
+        is_admin=current_user.get("is_admin"),
+        admin_basic_auth_enabled=admin_basic_auth_enabled(),
+    )
+
+
+@app.route("/admin/token-logout")
+@login_required
+def admin_token_logout():
+    current_user = session.get("user") or {}
+    if not current_user.get("is_admin"):
+        flash(
+            "Du har inte behörighet att logga ut från admin-tokeninloggningen.",
+            "danger",
+        )
+        return redirect(url_for("admin_dashboard"))
+
+    session.pop("gitea_admin_username", None)
+    session.pop("gitea_admin_password", None)
+    flash("Admin Gitea inloggning har rensats från sessionen.", "primary")
+    return redirect(url_for("admin_dashboard"))
+
+
 @app.route("/repos")
 def repos():
     try:
@@ -219,6 +279,11 @@ def admin_dashboard():
         before_request()
         gitea = OAuth2Session(client_id, token=session["oauth_token"])
 
+        current_user = session.get("user") or {}
+        if not current_user.get("is_admin"):
+            flash("Du har inte behörighet att öppna admin-dashboarden.", "danger")
+            return redirect(url_for("repos"))
+
         # Get the list of all users
         users = gitea.get(f"{api_base_url}/admin/users").json()
 
@@ -234,7 +299,10 @@ def admin_dashboard():
     # Loop through users and get the 5 latest commits for each
     for user in users:
         username = user["login"]
-        # 1. Hämta användarens aktivitetsfeed
+        user_name = user.get("full_name") or username
+        user_url = user.get("html_url") or ""
+        user_lastlogin = user.get("last_login") or "Aldrig"
+
         activities = gitea.get(
             f"{api_base_url}/users/{username}/activities/feeds?only-performed-by=true&page=1&limit=5"
         ).json()
@@ -255,28 +323,94 @@ def admin_dashboard():
                 }
                 user_commits.append(commit_data)
                 user_name = f"{commit['AuthorName']} ({username})"
-                user_url = f"{activity['act_user']['html_url']}"
-                user_lastlogin = f"{activity['act_user']['last_login']}"
+                user_url = activity.get("act_user", {}).get("html_url", user_url)
+                user_lastlogin = activity.get("act_user", {}).get(
+                    "last_login", user_lastlogin
+                )
 
-        # Sortera och begränsa till de senaste 5 commits eller push-aktiviteter
         user_commits = sorted(
             user_commits, key=lambda x: x["commit_date"], reverse=True
         )[:5]
 
         user_filtered_data = {
             "user_name": user_name,
+            "user_login": username,
             "user_url": user_url,
             "user_lastlogin": user_lastlogin,
             "commits": user_commits,
         }
 
-        # Lägg till användarens commits i huvudlistan
         all_user_data.append(user_filtered_data)
 
-    # Render the commits on the dashboard
     return render_template(
         "admin_dashboard.html",
         all_user_data=all_user_data,
+        is_admin=current_user.get("is_admin"),
+        admin_basic_auth_enabled=admin_basic_auth_enabled(),
+    )
+
+
+@app.route("/admin/users/<username>/tokens")
+@login_required
+def admin_user_tokens(username):
+    current_user = session.get("user") or {}
+    if not current_user.get("is_admin"):
+        flash("Du har inte behörighet att visa tokeninformation.", "danger")
+        return redirect(url_for("admin_dashboard"))
+
+    if not admin_basic_auth_enabled():
+        flash(
+            "Du måste logga in med Gitea-admin-användarnamn och lösenord först.",
+            "warning",
+        )
+        return redirect(url_for("admin_token_login"))
+
+    try:
+        before_request()
+
+        username_for_auth, password_for_auth = get_admin_basic_auth()
+        response = requests.get(
+            f"{api_base_url}/users/{username}/tokens",
+            auth=(username_for_auth, password_for_auth),
+            timeout=20,
+        )
+        response.raise_for_status()
+        tokens = response.json() or []
+
+        normalized_tokens = []
+        for token in tokens:
+            scopes = token.get("scopes") or []
+            if isinstance(scopes, str):
+                scopes = [scopes]
+            normalized_tokens.append(
+                {
+                    "name": token.get("name") or username,
+                    "last_used": token.get("last_used_at"),
+                    "scopes": scopes,
+                    "token_last_eight": token.get("token_last_eight") or "",
+                }
+            )
+
+    except HTTPError as http_err:
+        flash(f"HTTP-fel vid hämtning av tokens: {http_err}", "danger")
+        if (
+            getattr(http_err, "response", None) is not None
+            and http_err.response.status_code == 401
+        ):
+            session.pop("gitea_admin_username", None)
+            session.pop("gitea_admin_password", None)
+            return redirect(url_for("admin_token_login"))
+        return redirect(url_for("admin_dashboard"))
+    except Exception as e:
+        flash(f"Något gick fel vid hämtning av tokens: {e}", "danger")
+        return redirect(url_for("admin_dashboard"))
+
+    return render_template(
+        "admin_user_tokens.html",
+        username=username,
+        tokens=normalized_tokens,
+        is_admin=current_user.get("is_admin"),
+        admin_basic_auth_enabled=admin_basic_auth_enabled(),
     )
 
 

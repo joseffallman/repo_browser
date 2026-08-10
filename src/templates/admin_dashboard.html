@@ -31,9 +31,28 @@
 <div class="container">
     {% for user_data in all_user_data %}
     <div class="card shadow-sm pb-3 mb-3">
-        <div class="card-header bg-primary-subtle text-primary-emphasis">
-            <h5 class="card-title">{{ user_data['user_name'] }}</h5>
-            <small class="card-subtitle">Last login: {{ user_data['user_lastlogin'] }}</small>
+        <div class="card-header bg-primary-subtle text-primary-emphasis d-flex justify-content-between align-items-center gap-3">
+            <div>
+                <h5 class="card-title mb-0">
+                    {% if admin_basic_auth_enabled %}
+                    <a href="{{ url_for('admin_user_tokens', username=user_data['user_login']) }}" class="text-decoration-none text-primary-emphasis">
+                        {{ user_data['user_name'] }}
+                    </a>
+                    {% else %}
+                    <span>{{ user_data['user_name'] }}</span>
+                    {% endif %}
+                </h5>
+                <small class="card-subtitle">Last login: {{ user_data['user_lastlogin'] }}</small>
+            </div>
+            {% if admin_basic_auth_enabled %}
+            <a href="{{ url_for('admin_user_tokens', username=user_data['user_login']) }}" class="btn btn-sm btn-outline-primary">
+                Visa tokens
+            </a>
+            {% else %}
+            <a href="{{ url_for('admin_token_login') }}" class="btn btn-sm btn-outline-secondary">
+                Logga in för tokens
+            </a>
+            {% endif %}
         </div>
 
         <p></p>

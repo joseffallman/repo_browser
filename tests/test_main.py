@@ -32,6 +32,7 @@ def test_login(test_app, requests_mock):
         "/login/oauth/authorize?response_type=code&client_id="
         in response.headers["Location"]
     )
+    assert "scope=repository+admin" in response.headers["Location"]
 
 
 @patch("src.app.OAuth2Session")
@@ -182,3 +183,81 @@ def test_recent_projects_returns_latest_unique_rw5_files(oauth2session, test_app
         "older.rw5",
         "another.rw5",
     ]
+
+
+@patch("src.app.requests.get")
+@patch("src.app.OAuth2Session")
+def test_admin_user_tokens_page_shows_token_details(
+    oauth2session, requests_get, test_app
+):
+    """Admin should be able to open a user and see tokens from the Gitea API."""
+
+    tokens_response = Mock()
+    tokens_response.json.return_value = [
+        {
+            "name": "Test Token",
+            "last_used": "2024-12-01T12:00:00Z",
+            "scopes": ["repo", "write:package"],
+            "token_last_eight": "abcdef1234",
+        },
+        {
+            "name": "Legacy Token",
+            "last_used": None,
+            "scopes": ["repo"],
+            "token_last_eight": "9876543210",
+        },
+    ]
+    tokens_response.raise_for_status = Mock()
+    requests_get.return_value = tokens_response
+
+    mock_oauth2 = Mock()
+    mock_oauth2.get.return_value = tokens_response
+    oauth2session.return_value = mock_oauth2
+
+    with test_app.session_transaction() as session:
+        session["oauth_token"] = "fake-token"
+        session["user"] = {"login": "admin", "is_admin": True}
+        session["gitea_admin_username"] = "admin"
+        session["gitea_admin_password"] = "secret"
+
+    response = test_app.get("/admin/users/alice/tokens")
+
+    assert response.status_code == 200
+    assert b"alice" in response.data.lower()
+    assert b"Test Token" in response.data
+    assert b"repo" in response.data
+    assert b"abcdef1234" in response.data
+
+
+def test_admin_basic_auth_store_and_login_flow(test_app):
+    """Admin should be able to store their Gitea basic-auth in the session."""
+
+    with test_app.session_transaction() as session:
+        session["oauth_token"] = "fake-token"
+        session["user"] = {"login": "admin", "is_admin": True}
+
+    response = test_app.post(
+        "/admin/token-login",
+        data={"username": "admin", "password": "super-secret"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/admin_dashboard"
+
+    with test_app.session_transaction() as session:
+        assert session["gitea_admin_username"] == "admin"
+        assert session["gitea_admin_password"] == "super-secret"
+
+
+def test_admin_user_tokens_requires_basic_auth_session(test_app):
+    """Token requests should be blocked until the admin has entered Gitea credentials."""
+
+    with test_app.session_transaction() as session:
+        session["oauth_token"] = "fake-token"
+        session["user"] = {"login": "admin", "is_admin": True}
+
+    response = test_app.get("/admin/users/alice/tokens", follow_redirects=False)
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/admin/token-login"
