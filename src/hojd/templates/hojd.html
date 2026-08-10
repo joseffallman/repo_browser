@@ -5,6 +5,28 @@
 {% endblock %}
 
 {% block title %}Markhöjdmodell (STAC) Nedladdning{% endblock %}
+
+{% block header_actions %}
+<div class="header-user-menu">
+    <div class="dropdown">
+        <button class="btn btn-sm dropdown-toggle d-flex align-items-center menu-btn" type="button"
+            data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="repo-title-icon me-2">
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{{ url_for('repos') }}">Hem</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('fastighet.index') }}">Fastighetskarta</a></li>
+            {% if is_admin %}
+            <li><a class="dropdown-item" href="{{ url_for('admin_dashboard') }}">Admin dashboard</a></li>
+            {% endif %}
+            <li><a class="dropdown-item" href="{{ url_for('logout') }}">Logga ut</a></li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
 {% block body %}
 
 <h5>Välj ett område för markhöjdmodell</h5>
@@ -24,12 +46,6 @@
 <p>
     <a href="{{ url_for('repos') }}">Tillbaka till listan över projekt</a>
 </p>
-
-<div class="text-center">
-    <a href="{{ url_for('logout') }}" class="btn btn-primary btn-lg">
-        <i class="bi bi-door-open-fill"></i> Logga ut.
-    </a>
-</div>
 {% endblock %}
 
 {% block scripts %}

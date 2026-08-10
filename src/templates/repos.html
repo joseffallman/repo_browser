@@ -5,25 +5,34 @@
 {% endblock %}
 
 {% block title %}Dina användare: {% endblock %}
+
+{% block header_actions %}
+<div class="header-user-menu">
+    <div class="dropdown">
+        <button class="btn btn-sm dropdown-toggle d-flex align-items-center menu-btn" type="button"
+            data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="repo-title-icon me-2">
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{{ url_for('repos') }}">Hem</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('fastighet.index') }}">Fastighetskarta</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('hojd.index') }}">Markhöjdmodell</a></li>
+            {% if is_admin %}
+            <li><a class="dropdown-item" href="{{ url_for('admin_dashboard') }}">Admin dashboard</a></li>
+            {% endif %}
+            <li><a class="dropdown-item" href="{{ url_for('logout') }}">Logga ut</a></li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
 {% block body %}
 <ul>
     {% for repo in repo_infos %}
     <li><a href="{{ url_for('repo_content', owner=repo['owner'], repo_name=repo['name']) }}">{{ repo['name'] }}</a></li>
     {% endfor %}
 </ul>
-
-<p>
-    <a href="{{ url_for('fastighet.index') }}" class="btn btn-primary">Nedladdning av fastighetskarta</a>
-</p>
-
-{% if is_admin %}
-<a href="{{ url_for('admin_dashboard') }}">Admin dashboard</a>
-{% endif %}
-
-<div class="text-center">
-    <a href="{{ url_for('logout') }}" class="btn btn-primary btn-lg">
-        <i class="bi bi-github"></i> Logga ut.
-    </a>
-</div>
 {% endblock %}
 {% block scripts %}{% endblock %}

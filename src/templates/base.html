@@ -55,17 +55,78 @@
             gap: 0.5rem;
         }
 
+        .header-user-menu {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .header-user-menu .dropdown {
+            position: relative;
+        }
+
         .header-user-menu .btn {
             background: transparent;
             border: none;
             color: white;
             padding: 0.25rem 0.5rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            min-width: 42px;
+            min-height: 42px;
         }
 
         .header-user-menu .btn:focus,
         .header-user-menu .btn:active {
             box-shadow: none;
             outline: none;
+        }
+
+        .header-user-menu .btn::after {
+            margin-left: 0.35rem;
+            vertical-align: middle;
+        }
+
+        .header-user-menu .dropdown-menu {
+            border-radius: 0.75rem;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            min-width: 180px;
+            padding: 0.5rem 0;
+        }
+
+        .header-user-menu .dropdown-item {
+            padding: 0.6rem 1rem;
+            font-weight: 500;
+            color: #1f2937;
+        }
+
+        .header-user-menu .dropdown-item:hover,
+        .header-user-menu .dropdown-item:focus {
+            background-color: #f3f4f6;
+            color: #111827;
+        }
+
+        .header-nav {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .header-nav a {
+            color: white;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .header-nav a:hover,
+        .header-nav a:focus {
+            text-decoration: underline;
+            color: white;
         }
 
         .repo-title-icon {

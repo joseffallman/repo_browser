@@ -13,6 +13,11 @@
         </button>
         <ul class="dropdown-menu dropdown-menu-end">
             <li><a class="dropdown-item" href="{{ url_for('repos') }}">Hem</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('fastighet.index') }}">Fastighetskarta</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('hojd.index') }}">Markhöjdmodell</a></li>
+            {% if is_admin %}
+            <li><a class="dropdown-item" href="{{ url_for('admin_dashboard') }}">Admin dashboard</a></li>
+            {% endif %}
             <li><a class="dropdown-item" href="#" id="openSearchModalHeader">Sök</a></li>
             <li><a class="dropdown-item" href="{{ url_for('logout') }}">Logga ut</a></li>
         </ul>
