@@ -79,12 +79,15 @@ def edit_file_task(self, repo_name, path, newPath, owner, newContent, action, pr
 
     elif action == "create":
         fromRw5Path = path.replace(".crd", ".rw5")
-        fromRw5Content = fetch_file_content(
+        _, fromRw5Content = fetch_file_content(
             gitea,
             owner,
             repo_name,
-            fromRw5Path
+            fromRw5Path,
+            raise_on_error=True,
         )
+        if not fromRw5Content:
+            raise ValueError(f"RW5 file is empty: {fromRw5Path}")
         fromRw5Content = fromRw5Content.decode("utf-8", errors="ignore")
         files = create_file(newPath, newContent, fromRw5Content)
         if len(files) == 0:
@@ -96,12 +99,15 @@ def edit_file_task(self, repo_name, path, newPath, owner, newContent, action, pr
 
     elif action == "append":
         fromRw5Path = path.replace(".crd", ".rw5")
-        fromRw5Content = fetch_file_content(
+        _, fromRw5Content = fetch_file_content(
             gitea,
             owner,
             repo_name,
-            fromRw5Path
+            fromRw5Path,
+            raise_on_error=True,
         )
+        if not fromRw5Content:
+            raise ValueError(f"RW5 file is empty: {fromRw5Path}")
         fromRw5Content = fromRw5Content.decode("utf-8", errors="ignore")
         toRw5Path = newPath.replace(".crd", ".rw5")
         try:

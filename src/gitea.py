@@ -21,7 +21,7 @@ class Gitea(OAuth2Session):
 
 
 def fetch_file_content(
-    gitea: OAuth2Session, owner, repo_name, path
+    gitea: OAuth2Session, owner, repo_name, path, *, raise_on_error=False
 ) -> tuple[str, bytes]:
     """
     Hämtar och avkodar innehållet i en fil från Gitea API.
@@ -29,8 +29,9 @@ def fetch_file_content(
     :param owner: Ägaren av repot (repository)
     :param repo_name: Namnet på repot
     :param path: Sökvägen till filen i repot
-    :return: Avkodat innehåll av filen
-    :raises HTTPError: Om det uppstår fel vid API-anropet
+    :param raise_on_error: Propagera HTTP-fel i stället för att returnera tomt innehåll
+    :return: Senaste commit-SHA och avkodat filinnehåll
+    :raises HTTPError: Om API-anropet misslyckas och raise_on_error är True
     """
     try:
         # Gör GET-förfrågan till Gitea API för att hämta filen
@@ -45,11 +46,10 @@ def fetch_file_content(
         file_content = base64.b64decode(file_data["content"])
         return file_commit_sha, file_content
 
-    except HTTPError as http_err:
-        # Om det uppstår ett HTTP-fel, kan vi logga eller hantera det
-        # Returnera en tom sträng även om filen inte finns.
+    except HTTPError:
+        if raise_on_error:
+            raise
         return "", b""
-        raise http_err
     except Exception as e:
         # Andra potentiella fel, t.ex. avkodningsfel
         raise e
