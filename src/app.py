@@ -7,20 +7,20 @@ import unicodedata
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import requests
 from flask import (
     Flask,
     Response,
-    stream_with_context,
     flash,
     jsonify,
     redirect,
     render_template,
     request,
     session,
+    stream_with_context,
     url_for,
 )
 from flask_migrate import Migrate
-import requests
 from requests.exceptions import HTTPError
 from requests_oauthlib import OAuth2Session
 
@@ -39,13 +39,12 @@ from crd_reader import crd_to_json
 from crs_systems import crs_list
 from db import db
 from fastighet.routes import fastighetsindelning_bp, limiter
-from hojd.routes import hojd_bp
-
 from gitea import (
     _prepare_content,
     fetch_artifacts,
     fetch_file_content,
 )
+from hojd.routes import hojd_bp
 from rw5_reader import read_rw5_data
 from tasks import edit_file_task
 from tasks_routes import tasks_routes

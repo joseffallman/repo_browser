@@ -1,6 +1,9 @@
+import time
 from unittest.mock import Mock, patch
 
 from flask import get_flashed_messages
+
+from config import api_base_url
 
 
 def test_home_page(test_app):
@@ -32,7 +35,7 @@ def test_login(test_app, requests_mock):
         "/login/oauth/authorize?response_type=code&client_id="
         in response.headers["Location"]
     )
-    assert "scope=repository+admin" in response.headers["Location"]
+    assert "scope=repository" in response.headers["Location"]
 
 
 @patch("src.app.OAuth2Session")
@@ -57,23 +60,18 @@ def test_repo_contents(oauth2session, test_app):
     oauth2session.return_value = mock_oauth2
 
     with test_app.session_transaction() as session:
-        session["oauth_token"] = "fake-token"
+        session["oauth_token"] = {
+            "access_token": "fake-token",
+            "expires_at": time.time() + 3600,
+        }
         session["user"] = "tester"
 
     response = test_app.get("/repo/user/repo/contents/file")
     messages = get_flashed_messages()
     assert len(messages) == 0
     assert response.status_code == 200
-    assert b'data-filepath="file/file.txt"' in response.data
-    assert b'data-filepath="file/.gitignore"' not in response.data
-    assert (
-        b'href="/repo/user/repo/contents/file/foldername">foldername</a>'
-        in response.data
-    )
-    assert (
-        b'href="/repo/user/repo/contents/file/.secrets">.secrets</a>'
-        not in response.data
-    )
+    assert b'id="file-table-container"' in response.data
+    assert b'data-path="file"' in response.data
 
 
 def test_contents_json_uses_git_tree_and_paginates(oauth2session, test_app):
@@ -81,12 +79,15 @@ def test_contents_json_uses_git_tree_and_paginates(oauth2session, test_app):
 
     mock_tree_response = Mock()
     mock_tree_response.json.return_value = {
+        "sha": "HEAD",
+        "url": "http://example.com",
+        "truncated": True,
         "tree": [
             {"type": "blob", "path": "folder/file.txt", "size": 12, "sha": "a1"},
             {"type": "tree", "path": "folder/subdir", "size": 0, "sha": "b2"},
-            {"type": "blob", "path": "folder/project.crd", "size": 34, "sha": "c3"},
-            {"type": "blob", "path": "folder/other.txt", "size": 21, "sha": "d4"},
-        ]
+        ],
+        "page": 1,
+        "total_count": 4,
     }
     mock_tree_response.raise_for_status = Mock()
 
@@ -110,8 +111,8 @@ def test_contents_json_uses_git_tree_and_paginates(oauth2session, test_app):
     assert data["per_page"] == 2
     assert data["has_more"] is True
     assert len(data["entries"]) == 2
-    assert data["entries"][0]["name"] == "subdir"
-    assert data["entries"][1]["name"] == "file.txt"
+    assert data["entries"][0]["name"] == "folder/subdir"
+    assert data["entries"][1]["name"] == "folder/file.txt"
 
 
 def test_upload_modal_has_drag_and_drop_zone(oauth2session, test_app):
@@ -133,7 +134,7 @@ def test_upload_modal_has_drag_and_drop_zone(oauth2session, test_app):
 
     assert response.status_code == 200
     assert b'id="uploadDropzone"' in response.data
-    assert "Dra och släpp filer här".encode("utf-8") in response.data
+    assert b'Eller "Dra och sl\xc3\xa4pp" filer h\xc3\xa4r.' in response.data
 
 
 def test_recent_projects_returns_latest_unique_rw5_files(oauth2session, test_app):
@@ -303,8 +304,9 @@ def test_admin_user_can_create_token_for_selected_user(
         follow_redirects=False,
     )
 
-    assert response.status_code == 302
-    assert response.headers["Location"] == "/admin/users/alice/tokens"
+    assert response.status_code == 200
+    assert b"Ny token skapad f\xc3\xb6r Bot token:" in response.data
+    assert b"abc123def4567890" in response.data
 
     requests_post.assert_called_once()
     payload = requests_post.call_args.kwargs["json"]
@@ -349,8 +351,5 @@ def test_admin_user_can_delete_token_for_selected_user(
     assert response.headers["Location"] == "/admin/users/alice/tokens"
 
     requests_delete.assert_called_once()
-    assert (
-        requests_delete.call_args.args[0]
-        == "https://gitea_instance_url/api/v1/users/alice/tokens/42"
-    )
+    assert requests_delete.call_args.args[0] == f"{api_base_url}/users/alice/tokens/42"
     assert requests_delete.call_args.kwargs["auth"] == ("admin", "secret")

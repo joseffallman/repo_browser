@@ -1,4 +1,5 @@
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 
@@ -27,7 +28,7 @@ def test_api_download_success(mock_send_task, mock_validate, client):
     # Setup testdata
     bbox = "12.0,55.0,12.01,55.001"
     headers = {
-        "Authorization": "Bearer VALID_API_KEY_12345|test@example.com",
+        "Authorization": f"Bearer VALID_API_KEY_12345|{uuid4().hex}@test.example",
         "Content-Type": "application/json"
     }
     response = client.post(
@@ -53,7 +54,7 @@ def test_api_download_success_get(mock_send_task, mock_validate, client):
     # Setup testdata
     bbox = "12.0,55.0,12.01,55.001"
     headers = {
-        "Authorization": "Bearer VALID_API_KEY_12345|test@example.com"
+        "Authorization": f"Bearer VALID_API_KEY_12345|{uuid4().hex}@test.example"
     }
     response = client.get(
         "fastighet/api/download", query_string={"bbox": bbox}, headers=headers
