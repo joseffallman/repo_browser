@@ -5,7 +5,7 @@ from requests import HTTPError
 from requests_oauthlib import OAuth2Session
 
 from config import api_base_url
-from crd_reader import change_point_id, crd_to_json, get_point_len, json_to_crd
+from crd_reader import change_point_id, crd_to_json, json_to_crd
 from rw5_reader import change_jobb_name as rw5changeJobbName
 from rw5_reader import change_point_id as rw5changeID
 from rw5_reader import get_point as rw5get_point
@@ -129,17 +129,18 @@ def append_file(newContent, fromRw5Content, projCRS: str, toCRDfile, toRw5file) 
     for point in newCrdJson["points"]:
         rw5Points += rw5get_point(fromRw5Content, point["id"])
 
-    # Räkna hur många punkter som redan fanns.
     toCRDBytes = base64.b64decode(toCRDfile["content"])
     if toCRDBytes:
         toCRDContent = json.loads(crd_to_json(toCRDBytes))
     else:
         toCRDContent = {"header": newCrdJson["header"], "points": []}
-    toCRDPointCount = get_point_len(toCRDContent)
 
-    # Ändra punktid på både crd och rw5
-    rw5Points = rw5changeID(rw5Points, toCRDPointCount)
-    change_point_id(newCrdJson, toCRDPointCount)
+    if toCRDContent["points"] and newCrdJson["points"]:
+        max_existing_id = max(int(point["id"]) for point in toCRDContent["points"])
+        min_new_id = min(int(point["id"]) for point in newCrdJson["points"])
+        id_increase = max(0, max_existing_id + 1 - min_new_id)
+        rw5Points = rw5changeID(rw5Points, id_increase)
+        change_point_id(newCrdJson, id_increase)
 
     # Lägg på nya rw5 punkter och crd punkter till befintliga filer.
     if rw5Points and toRw5Content and not toRw5Content.endswith("\n"):

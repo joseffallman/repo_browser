@@ -213,6 +213,55 @@ def test_copy_points_to_empty_rw5_keeps_existing_crd_points():
     assert "GPS,PN2," in result_rw5
 
 
+@pytest.mark.parametrize(
+    ("target_ids", "source_ids", "expected_ids"),
+    [
+        (["2", "100", "8"], ["50", "10", "15"], ["141", "101", "106"]),
+        (["1", "2", "3"], ["3", "4"], ["4", "5"]),
+        (["1", "2"], ["10", "12"], ["10", "12"]),
+        ([], ["50", "10"], ["50", "10"]),
+    ],
+)
+def test_append_points_uses_smallest_needed_id_increase(
+    target_ids, source_ids, expected_ids
+):
+    from gitea import append_file
+
+    def point(point_id, label):
+        return {"id": point_id, "nor": float(point_id), "eas": 2.0, "elv": 3.0, "des": label}
+
+    def record(point_id, label):
+        return (
+            f"GPS,PN{point_id},LA56.0,LN14.0,EL1.0,--{label}\n"
+            f"--GS,PN{point_id},N 1,E 2,EL3,--{label}\n"
+        )
+
+    header = "JB,NMsource,DT03-17-2021,TM14:45:50\n--Projection: SWEDEN/SWEREF 99 TM\n"
+    source_points = [point(point_id, f"source-{index}") for index, point_id in enumerate(source_ids)]
+    target_points = [point(point_id, f"target-{index}") for index, point_id in enumerate(target_ids)]
+    source = json.dumps({"header": {"format": "alphanumeric"}, "points": source_points})
+    target = json.dumps({"header": {"format": "alphanumeric"}, "points": target_points})
+    source_rw5 = header + "".join(record(p["id"], p["des"]) for p in source_points)
+    target_rw5 = header + "".join(record(p["id"], p["des"]) for p in target_points)
+    crd = {
+        "path": "target.crd", "sha": "sha",
+        "content": base64.b64encode(json_to_crd(target)).decode("ascii"),
+    }
+    rw5 = {"path": "target.rw5", "content": base64.b64encode(target_rw5.encode()).decode("ascii")}
+
+    files = append_file(source, source_rw5, "EPSG:3006", crd, rw5)
+
+    result_crd = json.loads(crd_to_json(base64.b64decode(files[0]["content"])))
+    result_rw5 = base64.b64decode(files[1]["content"]).decode()
+    expected_points = target_points + [
+        {**p, "id": point_id} for p, point_id in zip(source_points, expected_ids)
+    ]
+    assert result_crd["points"] == expected_points
+    assert result_rw5 == target_rw5 + "".join(
+        record(point_id, p["des"]) for p, point_id in zip(source_points, expected_ids)
+    )
+
+
 @pytest.mark.parametrize("status_code", [404, 403])
 def test_copy_points_when_target_rw5_fetch_fails(monkeypatch, status_code):
     source_rw5 = (
