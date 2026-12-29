@@ -1,6 +1,7 @@
 import time
 
 from celery import Celery
+from requests import HTTPError
 from requests_oauthlib import OAuth2Session
 
 from config import api_base_url, celery_broker_url, celery_result_backend, client_id
@@ -117,8 +118,14 @@ def edit_file_task(self, repo_name, path, newPath, owner, newContent, action, pr
             toCRDfile = response.json()
             response = gitea.get(
                 f"{api_base_url}/repos/{owner}/{repo_name}/contents/{toRw5Path}")
-            response.raise_for_status()
-            toRw5file = response.json()
+            try:
+                response.raise_for_status()
+            except HTTPError:
+                if response.status_code != 404:
+                    raise
+                toRw5file = {"path": toRw5Path, "content": "", "operation": "create"}
+            else:
+                toRw5file = response.json()
         except Exception as e:
             return {"status": "failed", "message": str(e)}
 

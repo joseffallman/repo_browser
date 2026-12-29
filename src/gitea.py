@@ -55,14 +55,21 @@ def fetch_file_content(
         raise e
 
 
+def _new_rw5_header(path: str, source: str) -> str:
+    header = get_rw5_header(source)
+    if not header:
+        raise ValueError("Source RW5 file is missing a header")
+    job_name = path.split("/")[-1].split(".")[0]
+    header = rw5changeJobbName(header, job_name)
+    return header if header.endswith("\n") else header + "\n"
+
+
 def create_file(newPath, newContent, fromRw5Content) -> list:
     """Skapa en ny projektfil."""
 
     # Skapa nytt RW5 innehåll.
     newRw5Path = newPath.replace(".crd", ".rw5")
-    newRw5Content = get_rw5_header(fromRw5Content)
-    newJobbname = newPath.split("/")[-1].split(".")[0]
-    newRw5Content = rw5changeJobbName(newRw5Content, newJobbname)
+    newRw5Content = _new_rw5_header(newPath, fromRw5Content)
 
     # Loopa över punkterna i innehållet från blivande crd filen och lägg till dem i rw5
     newCrdJson = json.loads(newContent)
@@ -106,6 +113,8 @@ def append_file(newContent, fromRw5Content, projCRS: str, toCRDfile, toRw5file) 
     toRw5Content = base64.b64decode(toRw5file["content"]).decode(
         "utf-8", errors="ignore"
     )
+    if not get_rw5_header(toRw5Content):
+        toRw5Content = _new_rw5_header(toCRDfile["path"], fromRw5Content) + toRw5Content
 
     # Kontrollera CRS.
     current_rw5_info = read_rw5_data(toRw5Content)
@@ -121,8 +130,11 @@ def append_file(newContent, fromRw5Content, projCRS: str, toCRDfile, toRw5file) 
         rw5Points += rw5get_point(fromRw5Content, point["id"])
 
     # Räkna hur många punkter som redan fanns.
-    toCRDContent = crd_to_json(base64.b64decode(toCRDfile["content"]))
-    toCRDContent = json.loads(toCRDContent)
+    toCRDBytes = base64.b64decode(toCRDfile["content"])
+    if toCRDBytes:
+        toCRDContent = json.loads(crd_to_json(toCRDBytes))
+    else:
+        toCRDContent = {"header": newCrdJson["header"], "points": []}
     toCRDPointCount = get_point_len(toCRDContent)
 
     # Ändra punktid på både crd och rw5
@@ -130,6 +142,8 @@ def append_file(newContent, fromRw5Content, projCRS: str, toCRDfile, toRw5file) 
     change_point_id(newCrdJson, toCRDPointCount)
 
     # Lägg på nya rw5 punkter och crd punkter till befintliga filer.
+    if rw5Points and toRw5Content and not toRw5Content.endswith("\n"):
+        toRw5Content += "\n"
     toRw5Content += rw5Points
     toCRDContent["points"] += newCrdJson["points"]
 
@@ -144,7 +158,7 @@ def append_file(newContent, fromRw5Content, projCRS: str, toCRDfile, toRw5file) 
             "sha": toCRDfile["sha"],
         },
         {
-            "operation": "update",
+            "operation": toRw5file.get("operation", "update"),
             "path": toRw5file["path"],
             "content": _prepare_content(toRw5file["path"], toRw5Content),
         },
